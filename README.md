@@ -26,7 +26,7 @@ for example, looks cheap against peer banks on P/B and P/E; its report sets out 
 ```bash
 pip install -r requirements.txt    # Python 3.10+
 python -m compthesis run examples/demo_company.json --out out
-python -m pytest tests -q          # 68 tests; those needing LibreOffice or the source PDFs skip if absent
+python -m pytest tests -q          # 69 tests; those needing LibreOffice or the source PDFs skip if absent
 ```
 
 Research report (full PDF + one-page summary), built from the same engine run as the workbook:
@@ -70,6 +70,12 @@ cd web && npm install && npm run dev      # http://localhost:5173
 
 API: `GET /api/companies`, `GET /api/companies/{id}`, `POST /api/companies/{id}/revalue` (banks: `/revalue-bank`), `GET /api/companies/{id}/files/{model|report|onepager}`,
 `POST /api/extract`. Nothing the what-if panel does is saved.
+
+### Hosting
+
+`render.yaml` and `Dockerfile` deploy the app as one container (Render: New > Blueprint > this repository). With
+`COMPTHESIS_PUBLIC=1`, set in both files, PDF upload and the local-AI button are switched off. Free Render services
+sleep after 15 minutes without visitors, and the next visit takes about a minute to wake them.
 
 ## Banks (residual-income engine)
 

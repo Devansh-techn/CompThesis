@@ -30,10 +30,23 @@ from compthesis.valuation import DEFAULT_SCENARIOS, Scenario, apply_scenario, ru
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.environ.get("COMPTHESIS_DATA", os.path.join(ROOT, "data"))
 OUT = os.environ.get("COMPTHESIS_OUT", os.path.join(ROOT, "out"))
+# Public hosting: no uploads from strangers and no calls to a local model.
+PUBLIC = os.environ.get("COMPTHESIS_PUBLIC", "").lower() in ("1", "true", "yes")
 
 app = FastAPI(title="CompThesis API", version="0.11")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
+
+
+@app.middleware("http")
+async def headers(request, call_next):
+    r = await call_next(request)
+    r.headers.setdefault("X-Content-Type-Options", "nosniff")
+    r.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    r.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    if request.url.path.startswith("/assets/"):          # file names carry a content hash
+        r.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return r
 
 
 # ------------------------------------------------------------------ helpers
@@ -141,7 +154,7 @@ def _valuation_block(res, vi) -> Dict:
 # ------------------------------------------------------------------ endpoints
 @app.get("/api/health")
 def health():
-    return {"ok": True, "companies": len(_company_dirs())}
+    return {"ok": True, "companies": len(_company_dirs()), "features": {"extract": not PUBLIC, "local_ai": not PUBLIC}}
 
 
 @app.get("/api/companies")
@@ -280,7 +293,7 @@ def company_flags(cid: str, ai: bool = False, model: str = "llama3.1") -> Dict:
     p, fin = _run(cid)[:2]
     fl = flags(fin)
     host = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
-    comm = ai_commentary(fl, p.company, model=model, host=host) if ai else {"text": summary(fl, p.company), "source": "rules"}
+    comm = ai_commentary(fl, p.company, model=model, host=host) if ai and not PUBLIC else {"text": summary(fl, p.company), "source": "rules"}
     return {"flags": to_dict(fl), "commentary": comm}
 
 
@@ -356,6 +369,8 @@ def revalue(cid: str, o: Overrides) -> Dict:
 async def extract_pdf(file: UploadFile = File(...)) -> Dict:
     """Upload a consolidated-statements PDF (or a full annual report): returns the draft line items and checks."""
     from compthesis.extract import extract
+    if PUBLIC:
+        raise HTTPException(403, "PDF upload is switched off on the public site; run CompThesis locally to use it")
     if not (file.filename or "").lower().endswith(".pdf"):
         raise HTTPException(400, "Upload a PDF")
     data = await file.read()

@@ -88,3 +88,13 @@ def test_company_list_method_and_price_date():
     rows = {c["id"]: c for c in client.get("/api/companies").json()}
     assert rows["hdfc_bank"]["method"] == "Residual income" and rows["pidilite"]["method"] == "Three-stage DCF"
     assert all(c["price_date"] == "2026-12-22" for c in rows.values())
+
+
+def test_public_mode_switches_off_upload_and_local_ai(monkeypatch):
+    import api.app as m
+    assert client.get("/api/health").json()["features"] == {"extract": True, "local_ai": True}
+    monkeypatch.setattr(m, "PUBLIC", True)
+    assert client.get("/api/health").json()["features"] == {"extract": False, "local_ai": False}
+    r = client.post("/api/extract", files={"file": ("p.pdf", b"%PDF-1.4", "application/pdf")})
+    assert r.status_code == 403
+    assert client.get("/api/companies/pidilite/flags?ai=true").json()["commentary"]["source"] == "rules"

@@ -1,0 +1,13 @@
+# Render Blueprint: New > Blueprint > pick this repository.
+services:
+  - type: web
+    name: compthesis
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: COMPTHESIS_PUBLIC
+        value: "1"
