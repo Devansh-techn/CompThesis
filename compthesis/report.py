@@ -318,15 +318,15 @@ def charts(d: ReportData) -> Dict[str, str]:
         out["peer_ev"] = ch.peer_bars(names, [r.ev_ebitda for r in rws], 0, "{:.1f}x", median=d.med["ev_ebitda"])
         out["peer_roe"] = ch.peer_bars(names, [r.roe * 100 for r in rws], 0, "{:.1f}%", median=d.med["roe"] * 100)
     rows = [{"label": "52-week trading range", "low": d.market_meta["fifty_two_week_low"], "high": d.market_meta["fifty_two_week_high"],
-             "color": "#d5dbe3"}]
+             "color": ch.GRID}]
     if d.peers:
         rows += [{"label": "Peers: EV/EBITDA (min-max)", "low": d.ival_lo["ev_ebitda"], "high": d.ival_hi["ev_ebitda"],
                   "mid": d.ival["ev_ebitda"]},
                  {"label": "Peers: P/E (min-max)", "low": d.ival_lo["pe"], "high": d.ival_hi["pe"], "mid": d.ival["pe"]}]
     rows += [{"label": "DCF: bear to bull scenario", "low": d.scen[2].dcf.value_per_share, "high": d.scen[1].dcf.value_per_share,
-              "mid": d.res.value_per_share, "color": "#257de0"},
+              "mid": d.res.value_per_share, "color": ch.SOFT},
              {"label": "DCF: WACC ±1pp, g ±1pp", "low": min(min(v for v in r_ if v) for r_ in d.res.sensitivity),
-              "high": max(max(v for v in r_ if v) for r_ in d.res.sensitivity), "mid": d.res.value_per_share, "color": "#257de0", "mid_label": False}]
+              "high": max(max(v for v in r_ if v) for r_ in d.res.sensitivity), "mid": d.res.value_per_share, "color": ch.SOFT, "mid_label": False}]
     out["football"] = ch.football_field(rows, d.res.price, w=4.4, h=2.5)
     out["football_cover"] = ch.football_field(rows, d.res.price, w=4.6, h=2.15)
     out["evmix"] = ch.ev_composition([("Explicit FY27-31", d.res.sum_pv_fcff), ("Fade years", d.res.pv_stage2),
@@ -370,56 +370,65 @@ def build_context(d: ReportData) -> Dict:
     return ctx
 
 
-CSS = r"""
+def _face() -> str:
+    """The headline face of the web app, carried inside the page so the PDF looks the same on every machine."""
+    import base64
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "tiro-devanagari-hindi-latin-400-normal.woff2"), "rb") as f:
+        b64 = base64.b64encode(f.read()).decode()
+    return f"@font-face {{ font-family: 'Tiro Devanagari Hindi'; src: url(data:font/woff2;base64,{b64}) format('woff2'); }}\n"
+
+
+CSS = _face() + r"""
 @page { size: A4; margin: 14mm 13mm 16mm 13mm; }
 * { box-sizing: border-box; }
-body { font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', sans-serif; color: #1b2430; font-size: 9.2pt;
+body { font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', sans-serif; color: #15231d; font-size: 9.2pt;
        line-height: 1.38; margin: 0; font-variant-numeric: tabular-nums; }
-h1 { font-size: 21pt; margin: 0; letter-spacing: -0.01em; }
-h2 { font-size: 12.5pt; margin: 0 0 6px; padding-bottom: 3px; border-bottom: 1.5px solid #1b2430; }
-h3 { font-size: 9.6pt; margin: 9px 0 3px; color: #1b2430; }
+h1, h2, .sub, .rating .r { font-family: 'Tiro Devanagari Hindi', 'Source Serif 4', serif; font-weight: 400; }
+h1 { font-size: 23pt; line-height: 1.15; margin: 2px 0 0; }
+h2 { font-size: 14pt; margin: 0 0 6px; padding-bottom: 3px; border-bottom: 1.5px solid #15231d; }
+h3 { font-size: 9.6pt; margin: 9px 0 3px; color: #15231d; }
 p { margin: 0 0 6px; text-align: left; }
 .page { page-break-after: always; }
 .page:last-child { page-break-after: auto; }
-.kicker { font-size: 8pt; letter-spacing: .08em; text-transform: uppercase; color: #5b6573; }
-.sub { font-size: 12pt; color: #2f3a48; margin-top: 2px; }
-.top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1b2430; padding-bottom: 8px; margin-bottom: 10px; }
+.kicker { font-size: 8.6pt; color: #5d6c64; }
+.sub { font-size: 12pt; color: #43524a; margin-top: 2px; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #15231d; padding-bottom: 8px; margin-bottom: 10px; }
 .rating { text-align: right; }
-.rating .r { font-size: 20pt; font-weight: 700; letter-spacing: .04em; }
+.rating .r { font-size: 23pt; line-height: 1.15; color: #15231d; }
 .rating table { margin-left: auto; }
 .grid2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; }
 .grid2e { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.box { background: #f4f6f9; padding: 7px 9px; border-radius: 3px; margin-bottom: 8px; }
+.box { background: #eef4ea; padding: 7px 9px; margin-bottom: 8px; }
 .box h3 { margin-top: 0; }
 table { border-collapse: collapse; width: 100%; font-size: 8.2pt; }
-th, td { padding: 2.2px 4px; text-align: right; border-bottom: 0.5px solid #e3e7ec; white-space: nowrap; }
+th, td { padding: 2.2px 4px; text-align: right; border-bottom: 0.5px solid #dde6dc; white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; }
-thead th { border-bottom: 1px solid #1b2430; font-weight: 600; color: #1b2430; }
-td.e, th.e { background: #f4f8fd; }
+thead th { border-bottom: 1px solid #15231d; font-weight: 600; color: #15231d; }
+td.e, th.e { background: #eef4ea; }
 tr.b td { font-weight: 600; }
-tr.x td { color: #8a939f; }
-.small { font-size: 7.4pt; color: #5b6573; }
+tr.x td { color: #5d6c64; }
+.small { font-size: 7.4pt; color: #5d6c64; }
 .headline { font-size: 10.4pt; font-weight: 600; margin: 0 0 8px; }
 .thesis h3 { margin: 7px 0 2px; }
 .chart { margin: 2px 0 4px; }
 .chart svg { width: 100%; height: auto; }
-.cap { font-size: 7.6pt; font-weight: 600; color: #1b2430; margin-top: 4px; }
-.src { font-size: 6.8pt; color: #6b7480; margin-bottom: 6px; }
+.cap { font-size: 7.6pt; font-weight: 600; color: #15231d; margin-top: 4px; }
+.src { font-size: 6.8pt; color: #5d6c64; margin-bottom: 6px; }
 ul { margin: 0 0 6px 14px; padding: 0; }
 li { margin: 0 0 3px; }
 .toc td { border: none; padding: 2px 0; font-size: 9.5pt; text-align: left; }
 td.l, th.l { text-align: left; white-space: normal; }
-.kv td { border-bottom: 0.5px solid #e3e7ec; }
-.sens td.c { font-weight: 700; background: #e8f1fc; }
-.disc { font-size: 7.4pt; color: #5b6573; }
+.kv td { border-bottom: 0.5px solid #dde6dc; }
+.sens td.c { font-weight: 700; background: #dcead9; }
+.disc { font-size: 7.4pt; color: #5d6c64; }
 """
 
 FULL = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>{{ c.title }} - equity research</title><style>{{ css|safe }}</style></head><body>
 <section class="page">
  <div class="top">
-  <div><div class="kicker">Equity research · {{ c.sector }} · {{ report_date }}</div><h1>{{ c.title }}</h1><div class="sub">{{ c.subtitle }}</div>
+  <div><div class="kicker">Equity research, {{ report_date }}<br>{{ c.sector }}</div><h1>{{ c.title }}</h1><div class="sub">{{ c.subtitle }}</div>
    <div class="small" style="margin-top:4px">{% if author %}Prepared by {{ author }} using {{ platform }}{% else %}Prepared with {{ platform }}{% endif %}</div></div>
-  <div class="rating"><div class="kicker">Rating</div><div class="r">{{ f.rating }}</div>
+  <div class="rating"><div class="kicker">Rating</div><div class="r">{{ f.rating|capitalize }}</div>
    <table class="kv" style="width:auto"><tr><td>Price</td><td>{{ f.price }}</td></tr><tr><td>Fair value (DCF)</td><td><b>{{ f.target }}</b></td></tr>
    <tr><td>Upside / (downside)</td><td>{{ f.upside }}</td></tr><tr><td>Scenario-weighted</td><td>{{ f.weighted }}</td></tr></table></div>
  </div>
@@ -427,7 +436,7 @@ FULL = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>{{ c.title }}
   <div>
    <p class="headline">{{ headline }}</p>
    <div class="thesis">{% for t in thesis %}<h3>{{ t.title }}</h3><p>{{ t.text }}</p>{% endfor %}</div>
-   <h3>Valuation summary (₹ per share; diamond = central value, orange line = price)</h3>
+   <h3>Valuation summary (₹ per share; diamond = central value, black line = price)</h3>
    <div class="chart">{{ ch.football_cover|safe }}</div>
   </div>
   <div>
@@ -562,9 +571,9 @@ ONEPAGER = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>{{ c.titl
 body { font-size: 8.6pt; } h3 { margin: 6px 0 2px; } .thesis p { margin-bottom: 4px; }</style></head><body>
 <section>
  <div class="top">
-  <div><div class="kicker">Equity research summary · {{ c.sector }} · {{ report_date }}</div><h1>{{ c.title }}</h1><div class="sub">{{ c.subtitle }}</div>
-   <div class="small" style="margin-top:3px">{% if author %}Prepared by {{ author }} using {{ platform }}{% else %}Prepared with {{ platform }}{% endif %} · NSE: {{ c.nse }}</div></div>
-  <div class="rating"><div class="kicker">Rating</div><div class="r">{{ f.rating }}</div>
+  <div><div class="kicker">Equity research summary, {{ report_date }}<br>{{ c.sector }}</div><h1>{{ c.title }}</h1><div class="sub">{{ c.subtitle }}</div>
+   <div class="small" style="margin-top:3px">{% if author %}Prepared by {{ author }} using {{ platform }}{% else %}Prepared with {{ platform }}{% endif %}. NSE: {{ c.nse }}</div></div>
+  <div class="rating"><div class="kicker">Rating</div><div class="r">{{ f.rating|capitalize }}</div>
    <table class="kv" style="width:auto"><tr><td>Price</td><td>{{ f.price }}</td></tr><tr><td>Fair value (DCF)</td><td><b>{{ f.target }}</b></td></tr><tr><td>Upside / (downside)</td><td>{{ f.upside }}</td></tr></table></div>
  </div>
  <p class="headline">{{ headline }}</p>
@@ -580,7 +589,7 @@ body { font-size: 8.6pt; } h3 { margin: 6px 0 2px; } .thesis p { margin-bottom: 
    {% if val.comps %}<tr><td>Peers: EV/EBITDA / P/E median</td><td>{{ val.comps.implied[0][2] }} / {{ val.comps.implied[1][2] }}</td></tr>{% endif %}
    <tr><td>WACC / terminal growth</td><td>{{ f.wacc }} / {{ f.g }}</td></tr><tr><td>Price implies</td><td>WACC {{ f.implied_wacc }} or ~{{ f.implied_cagr }} growth for 10 years</td></tr></table>
    <div class="cap" style="margin-top:6px">Valuation range (₹ per share)</div><div class="chart">{{ ch.football|safe }}</div>
-   <div class="src">Diamond = central value; orange line = price. {{ c.peer_range_note }}</div>
+   <div class="src">Diamond = central value; black line = price. {{ c.peer_range_note }}</div>
   </div>
  </div>
  <p class="disc">{{ c.disclaimer }} Sources: {{ c.onepager_sources }} Full report and model: CompThesis.</p>
@@ -594,15 +603,20 @@ def render_html(d: ReportData) -> Dict[str, str]:
     return {"full": env.from_string(FULL).render(**ctx), "onepager": env.from_string(ONEPAGER).render(**ctx)}
 
 
+def typeset(html: str) -> str:
+    """Proper apostrophes in the running text (the templates and content files use straight ones)."""
+    return re.sub(r"(?<=[A-Za-z])(?:'|&#39;)(?=(?:s|t|re|ll|ve)\b)|(?<=[a-z]s)(?:'|&#39;)(?= [a-z])", "\u2019", html)
+
+
 def to_pdf(html: str, pdf_path: str, footer_left: str) -> None:
     from playwright.sync_api import sync_playwright
-    footer = (f'<div style="font-family:Source Sans 3,sans-serif;font-size:7px;color:#6b7480;width:100%;padding:0 13mm;'
+    footer = (f'<div style="font-family:Source Sans 3,sans-serif;font-size:7px;color:#5d6c64;width:100%;padding:0 13mm;'
               f'display:flex;justify-content:space-between"><span>{footer_left}</span>'
               f'<span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>')
     with sync_playwright() as pw:
         b = pw.chromium.launch()
         pg = b.new_page()
-        pg.set_content(html, wait_until="load")
+        pg.set_content(typeset(html), wait_until="load")
         pg.pdf(path=pdf_path, format="A4", print_background=True, display_header_footer=True,
                header_template="<div></div>", footer_template=footer, prefer_css_page_size=True)
         b.close()
@@ -626,7 +640,7 @@ def build(project_path: str, out_dir: str) -> Dict[str, str]:
     os.makedirs(out_dir, exist_ok=True)
     stem = (d.p.ticker or "company").replace(" ", "_")
     paths = {}
-    foot = f"{d.p.company} · {d.cfg.get('platform', 'CompThesis')} · Educational use only, not investment advice"
+    foot = f"{d.p.company}. {d.cfg.get('platform', 'CompThesis')}. Educational use only, not investment advice"
     for kind, h in html.items():
         hp = os.path.join(out_dir, f"{stem}_{'Research_Report' if kind == 'full' else 'One_Pager'}.html")
         open(hp, "w", encoding="utf-8").write(h)

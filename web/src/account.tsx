@@ -3,7 +3,9 @@ import type { AuthClient, Session } from '@supabase/auth-js'
 import { api, type Accounts } from './api'
 
 /** Accounts: Supabase checks the password, our server keeps the session. No accounts configured means an open copy, as on your own computer. */
-export type Person = { name: string | null; email: string | null }
+/** A guest looks around without an account: everything opens, files stay behind the sign-in. */
+export type Person = { name: string | null; email: string | null; guest?: boolean }
+const GUEST: Person = { name: null, email: null, guest: true }
 type Ctx = {
   ready: boolean; enabled: boolean; google: boolean; person: Person | null; recovery: boolean; expired: boolean; linkError: string | null
   signIn: (email: string, password: string) => Promise<void>; signUp: (name: string, email: string, password: string) => Promise<{ sent: boolean }>
@@ -33,16 +35,16 @@ export function AccountProvider({ accounts, children }: { accounts: Accounts | n
   const leaving = useRef(false), was = useRef(false)
 
   const adopt = useCallback(async (s: Session | null) => {
-    if (!s) { setPerson(null); return }
+    if (!s) { setPerson(store.get() ? GUEST : null); return }
     try {
       const p = await api.openSession(s.access_token)
-      was.current = true; setExpired(false); setPerson(p)
+      was.current = true; store.set(false); setExpired(false); setPerson(p)
     } catch { setPerson(null) }
   }, [])
 
   useEffect(() => {
     if (accounts === undefined) return
-    if (accounts === null) { setPerson(store.get() ? { name: null, email: null } : null); setReady(true); return }
+    if (accounts === null) { setPerson(store.get() ? GUEST : null); setReady(true); return }
     let off = () => {}, alive = true
     void (async () => {
       const { AuthClient } = await import('@supabase/auth-js')
@@ -85,7 +87,7 @@ export function AccountProvider({ accounts, children }: { accounts: Accounts | n
         leaving.current = true; was.current = false; store.set(false)
         try { await client.current?.signOut({ scope: 'local' }); await api.closeSession().catch(() => {}) } finally { leaving.current = false; setPerson(null) }
       },
-      open: () => { store.set(true); setPerson({ name: null, email: null }) },
+      open: () => { store.set(true); setPerson(GUEST) },
     }
   }, [accounts, ready, google, person, recovery, expired, adopt])
   return <C.Provider value={value}>{children}</C.Provider>

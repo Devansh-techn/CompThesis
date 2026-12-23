@@ -1,65 +1,24 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useAccount } from './account'
 import { fmt, type Landing, type Story } from './api'
+import { Brand } from './brand'
 import { Field } from './Field'
 import { useGuess } from './guess'
-import { clamp, smooth, useScroll, useSeen, useStill } from './motion'
-import { Hatch } from './rule'
+import { clamp, smooth, useScroll, useStill } from './motion'
+import { Opening } from './Opening'
 import { STEPS, StoryStage } from './StoryStage'
-import { useTween, useWidth } from './ui'
+import { useWidth } from './ui'
 
 const reveal = (el: HTMLElement | null) => el?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-
-/** The first screen: the market's price on a ruler, and a marker the reader drags to their own. */
-function Guess({ s }: { s: Story }) {
-  const [ref, W] = useWidth<HTMLDivElement>()
-  const [saved, save] = useGuess()
-  const [v, setV] = useState(saved ?? s.price)
-  const [told, setTold] = useState(saved != null)
-  const [held, setHeld] = useState(false)
-  const id = useId()
-  const small = W < 640, max = Math.ceil((s.price * 1.2) / 500) * 500, x = (n: number) => (n / max) * W
-  const h = small ? 60 : 92, top = small ? 50 : 64, ours = useTween(told ? s.value : 0, 900)
-  const settle = () => { setHeld(false); if (v !== s.price || told) { setTold(true); save(v) } }
-  const tick = small ? 1000 : 500, ticks = Array.from({ length: max / 100 + 1 }, (_, i) => i * 100)
-  const gx = x(v), label = v === s.price && !told ? `${fmt.price(s.price)}, the price` : `You: ${fmt.inr(v)}`
-  const lw = label.length * (small ? 9 : 11), lx = clamp(gx, lw / 2, W - lw / 2)
-  return (
-    <div className={`guess${told ? ' told' : ''}${held ? ' held' : ''}`} ref={ref}>
-      <div className="guess-line" aria-live="polite">{told ? <p>You said <span className="num">{fmt.inr(v)}</span>. Our model gets to <span className="num">{fmt.inr(s.value)}</span>. <button onClick={() => reveal(document.getElementById('story'))}>See how it gets there</button></p>
-        : <p>Drag the marker to the price you would pay for one share.</p>}</div>
-      <div className="guess-rule">
-        <svg width={W} height={top + h + 44} aria-hidden="true">
-          <defs><Hatch id={id} color="var(--cover-ink)" gap={small ? 6 : 8} weight={0.6} /></defs>
-          {W > 0 && <>
-            <rect className="wipe" x="0.5" y={top + 0.5} width={x(s.price) - 1} height={h - 1} fill={`url(#${id})`} stroke="var(--cover-ink)" />
-            <rect x="0" y={top} width={x(ours)} height={h} fill="var(--cover-ink)" />
-            {told && x(s.value) > 90 && <text x={x(s.value) - 14} y={top + h / 2 + 6} textAnchor="end" fill="var(--cover)" fontSize={small ? 14 : 17} opacity={clamp(ours / s.value * 3 - 2)}>ours</text>}
-            {ticks.map((t) => <g key={t} className="tk" style={{ '--d': `${300 + (t / max) * 700}ms` } as CSSProperties}><path d={`M${x(t)} ${top + h + 7}v${t % tick ? 5 : 11}`} stroke="var(--cover-ink-2)" />{t % tick === 0 && <text x={x(t)} y={top + h + 36} fontSize={small ? 13 : 15} fill="var(--cover-ink-2)" textAnchor={t === 0 ? 'start' : t === max ? 'end' : 'middle'}>{fmt.num(t)}</text>}</g>)}
-            {told && <path d={`M${x(s.price)} ${top - 6}v${h + 12}`} stroke="var(--cover-ink)" strokeWidth="1.5" />}
-            {told && Math.abs(gx - x(s.price)) > 130 && <text x={Math.min(x(s.price), W - 90)} y={top - 16} fontSize={small ? 13 : 15} fill="var(--cover-ink-2)" textAnchor="middle">price {fmt.price(s.price)}</text>}
-            <g className="marker">
-              <path d={`M${gx} ${top - 14}V${top + h + 14}`} stroke="var(--cover)" strokeWidth="12" /><path d={`M${gx} ${top - 14}V${top + h + 14}`} stroke="var(--cover-ink)" strokeWidth="4" />
-              <rect x={gx - 13} y={top + h / 2 - 21} width="26" height="42" rx="4" fill="var(--cover-ink)" stroke="var(--cover)" strokeWidth="4" /><path d={`M${gx - 3.5} ${top + h / 2 - 8}v16M${gx + 3.5} ${top + h / 2 - 8}v16`} stroke="var(--cover)" strokeWidth="1.5" />
-              <text x={lx} y={top - 26} textAnchor="middle" fontSize={small ? 18 : 22} fill="var(--cover-ink)" fontFamily="var(--serif)">{label}</text>
-            </g>
-          </>}
-        </svg>
-        <input type="range" min={0} max={max} step={10} value={v} aria-label={`The price you would pay for one share of ${s.name}`} aria-valuetext={fmt.inr(v)}
-          onPointerDown={() => setHeld(true)} onChange={(e) => setV(Math.max(10, Number(e.target.value)))} onPointerUp={settle} onKeyUp={(e) => { if (e.key.startsWith('Arrow') || e.key.startsWith('Page') || e.key === 'Home' || e.key === 'End') settle() }} />
-      </div>
-    </div>
-  )
-}
 
 type Caption = { title: string; text: ReactNode }
 const captions = (s: Story): Caption[] => {
   const n = s.flows.vals.length - 1, y = (i: number) => `FY${s.flows.years[i] % 100}`
   return [
-    { title: 'Start with what the company reported', text: `${s.figures} figures from ${s.name}' annual reports, each with the page it came from. ${s.totals === 9 ? 'Nine' : s.totals} totals must agree with the printed ones before anything else runs.` },
+    { title: 'Start with what the company reported', text: `${s.figures} figures from ${s.name}’ annual reports, each with the page it came from. ${s.totals === 9 ? 'Nine' : s.totals} totals must agree with the printed ones before anything else runs.` },
     { title: 'Forecast the next five years', text: 'Volume, price, costs, stock and spending each get a figure for every year, with the reason written beside it.' },
     { title: 'Turn profit into cash', text: `What is left after tax, new factories and stock. After FY${s.years[s.years.length - 1] % 100} growth eases off, over ten more years, to a pace the economy itself could match.` },
-    { title: 'Bring it back to today', text: `Money later is worth less than money now. At ${fmt.pct(s.coc, 2)} a year, ${y(n)}'s ₹${fmt.num(s.flows.vals[n])} crore shrinks to ₹${fmt.num(s.flows.pv[n])} crore.` },
+    { title: 'Bring it back to today', text: `Money later is worth less than money now. At ${fmt.pct(s.coc, 2)} a year, ${y(n)}’s ₹${fmt.num(s.flows.vals[n])} crore shrinks to ₹${fmt.num(s.flows.pv[n])} crore.` },
     { title: 'Add it all up', text: `₹${fmt.num(s.enterprise)} crore for the business. Settle the debt, count the cash, and shareholders are left with ₹${fmt.num(s.equity)} crore.` },
     { title: 'Hold it against the price', text: `That is ${fmt.inr(s.value)} a share on ${fmt.date(s.price_date)}. The hatched part is what the market pays for growth our model does not find.` },
   ]
@@ -91,71 +50,85 @@ function StorySection({ s }: { s: Story }) {
   )
 }
 
-const SHOTS: [string, string, string][] = [
-  ['filings', 'Every line, with its page', 'The statements as the company printed them. Follow any figure back to the annual report it came from.'],
-  ['forecast', 'Blue figures are yours', 'Type over any of them. The three statements, the cash flows and the value all run again.'],
-  ['valuation', 'Every step down to one share', 'Cost of capital, cash flows, debt and cash, laid out in the order they are worked.'],
-  ['cases', 'Then try to break it', 'Bear, base and bull cases, tables of every pair of assumptions, and what today\'s price would need to be fair.'],
+/** A real page of the app with notes, the way a manual would mark it up. x and y are per cent of the picture. */
+const NOTES: { x: number; y: number; title: string; text: string }[] = [
+  { x: 61.6, y: 3.5, title: 'The models, in the order they run', text: 'From the filing on the left to the checks on the right. Each tab names the sheet of the Excel file that holds the same figures.' },
+  { x: 70.6, y: 29.9, title: 'A figure someone changed', text: 'Volume growth for next year, moved from 7.5% to 12%. Any blue figure can be typed over.' },
+  { x: 79.8, y: 3.5, title: 'What the change did', text: 'The three statements and the cash flows ran again. The value went from ₹886 to ₹915, and one click puts it back.' },
+  { x: 33.4, y: 32.6, title: 'Why we chose ours', text: 'Every assumption opens to show the filing, the result or the source it rests on.' },
 ]
-
-function Reader({ matched, total }: { matched: number; total: number }) {
-  const [ref, seen] = useSeen<HTMLDivElement>()
-  const [box, W] = useWidth<HTMLDivElement>()
-  const small = W < 700, gap = small ? 5 : 8, per = Math.max(Math.floor(W / gap), 1), rows = Math.ceil(total / per), rh = small ? 17 : 26, tall = small ? 11 : 18, miss = Math.floor(total * 0.62)
-  let d = ''
-  for (let i = 0; i < total; i++) if (i !== miss) d += `M${(i % per) * gap + 1} ${Math.floor(i / per) * rh}v${tall}`
-  const n = useTween(seen ? matched : 0, 1600)
+function Annotated() {
   return (
-    <div className={`reader${seen ? ' seen' : ''}`} ref={ref}>
-      <h2><span className="num">{fmt.num(Math.round(n))}</span> of {fmt.num(total)}</h2>
-      <p className="body">We copied {fmt.num(total)} figures from the accounts of two companies over five years, then let the filing reader find the same ones in the PDFs on its own. It missed one, a line that a later report presented differently. Fixed rules do the reading, so it gives the same answer every time.</p>
-      <div ref={box}>{W > 0 && <svg width={W} height={rows * rh} aria-hidden="true"><path className="ticks" d={d} stroke="var(--data)" strokeWidth="1.5" /><path className="miss" d={`M${(miss % per) * gap + 1} ${Math.floor(miss / per) * rh - 4}v${tall + 8}`} stroke="var(--neg)" strokeWidth="3" /></svg>}</div>
+    <div className="notes">
+      <div className="shot"><div><img src={`${import.meta.env.BASE_URL}shots/forecast.webp`} width={1600} height={1000} loading="lazy" alt="The forecast page for Asian Paints, with volume growth for next year changed" />
+        {NOTES.map((n, i) => <b key={n.title} style={{ left: `${n.x}%`, top: `${n.y}%` }} aria-hidden="true">{i + 1}</b>)}</div></div>
+      <ol>{NOTES.map((n, i) => <li key={n.title}><b aria-hidden="true">{i + 1}</b><div><h3>{n.title}</h3><p>{n.text}</p></div></li>)}</ol>
     </div>
   )
 }
 
-function Sheets({ land }: { land: Landing }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const p = useScroll(ref, false), still = useStill(), o = still ? 1 : smooth((p - 0.1) / 0.5)
-  return <div className="fan" ref={ref}>{land.companies.filter((c) => c.cover).slice(0, 3).map((c, i) => <img key={c.id} src={c.cover!} width={840} height={1188} loading="lazy" alt={`First page of the ${c.name} research report`} style={{ transform: `translate(${(i - 1) * 58 * o}%, ${(1 - o) * 24 + Math.abs(i - 1) * 5 * o}%) rotate(${(i - 1) * 5 * o}deg)`, zIndex: i === 1 ? 3 : 1 }} />)}</div>
+function Ticks({ total }: { total: number }) {
+  const [box, W] = useWidth<HTMLDivElement>()
+  const small = W < 480, gap = small ? 5 : 6, per = Math.max(Math.floor(W / gap), 1), rows = Math.ceil(total / per), rh = small ? 17 : 20, tall = small ? 11 : 13, miss = Math.floor(total * 0.62)
+  let d = ''
+  for (let i = 0; i < total; i++) if (i !== miss) d += `M${(i % per) * gap + 1} ${Math.floor(i / per) * rh + 4}v${tall}`
+  return <div ref={box}>{W > 0 && <svg className="ticks" width={W} height={rows * rh + 6} role="img" aria-label={`${total - 1} of ${total} figures matched`}><path d={d} stroke="var(--data)" strokeWidth="1.5" /><path d={`M${(miss % per) * gap + 1} ${Math.floor(miss / per) * rh}v${tall + 8}`} stroke="var(--neg)" strokeWidth="3" /></svg>}</div>
 }
 
 export function LandingPage({ land, error }: { land: Landing | null; error: string | null }) {
   const acc = useAccount(), [guess] = useGuess(), s = land?.story
-  const enter = <a className="cta" href="#/sign-up">Create an account</a>
+  const shut = acc.ready && !acc.enabled            // a copy without accounts: nothing to sign in to
+  const look = () => { acc.open(); location.hash = '/' }
+  const enter = shut ? <button className="cta" onClick={look}>Open CompThesis</button> : <a className="cta" href="#/sign-up">Create an account</a>
+  const mast = (
+    <div className="wrap"><header className="masthead"><Brand />
+      <nav aria-label="Main"><button className="wide" onClick={() => reveal(document.getElementById('story'))}>How it works</button>
+        {shut ? <button className="cta small-cta" onClick={look}>Open CompThesis</button> : <><a href="#/sign-in">Sign in</a><a className="cta small-cta" href="#/sign-up"><span className="wide">Create an account</span><span className="narrow">Join</span></a></>}</nav></header></div>
+  )
   return (
     <div className="landing">
-      <div className="cover opening"><div className="wrap">
-        <header className="masthead"><a className="brand" href="#/">CompThesis</a>
-          <nav aria-label="Main"><button className="wide" onClick={() => reveal(document.getElementById('story'))}>How it works</button><a href="#/sign-in">Sign in</a><a className="cta small-cta" href="#/sign-up"><span className="wide">Create an account</span><span className="narrow">Join</span></a></nav></header>
-        <div className="opening-text">
-          <h1>{s ? <><span><i>{s.name} trades at{'\u00a0'}{fmt.price(s.price)}.</i></span> <span><i>What would you pay?</i></span></> : error ? <span><i>What is a company worth?</i></span> : ' '}</h1>
-          <p className="lede">CompThesis works out what Indian listed companies are worth from their own annual reports, and leaves every step open for you to check and change.</p>
-        </div>
-        {s ? <Guess s={s} /> : <div style={{ height: 260 }}>{error && <p className="error" role="alert">The figures did not load ({error}). Reload the page in a minute.</p>}</div>}
-      </div></div>
+      <div className="cover front">
+        {mast}
+        {s ? <Opening s={s} shut={shut} look={look} mast={mast} /> : <div className="wrap waiting">{error && <><h1>What is a company worth?</h1><p className="error" role="alert">The figures did not load ({error}). Reload the page in a minute.</p></>}</div>}
+      </div>
       {s && land && <main>
         <StorySection s={s} />
-        <section className="block"><div className="wrap">
-          <div className="block-head"><h2>How wrong would we have to be?</h2><p className="body">Each square is one full run of the model. We are at the dot. Darker squares come closer to the {fmt.price(s.price)} price, and only in the hatched corner is it a fair one. Drag the dot there and see what you would have to believe.</p></div>
-          <Field s={s} />
-        </div></section>
+        <section className="block map-block"><div className="wrap"><Field s={s}>
+          <h2>How wrong would we have to be?</h2>
+          <p className="body">Each square is one full run of the model. We are at the dot. Darker squares come closer to {fmt.price(s.price)}, and only in the hatched corner is that a fair price. Drag the dot there and read off what you would have to believe.</p>
+        </Field></div></section>
         <section className="block tint"><div className="wrap">
-          <div className="block-head"><h2>That was two assumptions. Inside, you can change all of them.</h2></div>
-          <ol className="stack">{SHOTS.map(([k, t, d], i) => <li key={k} style={{ '--i': i } as CSSProperties}><div><h3 className="num">{t}</h3><p>{d}</p></div><img src={`${import.meta.env.BASE_URL}shots/${k}.webp`} width={1600} height={1000} loading="lazy" alt={`The ${k === 'cases' ? 'scenarios' : k} page for ${s.name}`} /></li>)}</ol>
+          <h2>Inside, every assumption is open like that</h2>
+          <Annotated />
         </div></section>
-        <section className="block"><div className="wrap"><Reader {...land.reader} /></div></section>
-        <section className="cover last"><div className="wrap">
-          <Sheets land={land} />
-          <div className="last-text">
-            <h2>{guess != null ? `You said ${fmt.inr(guess)}. Now build the case for it.` : 'Now build your own case.'}</h2>
-            <p className="lede">{land.companies.map((c) => c.name).join(', ').replace(/, ([^,]*)$/, ' and $1')} are ready to open, each with a research report, a one-page summary and an Excel model whose formulas still work.</p>
-            <p className="acts">{enter}<a href="#/sign-in">Sign in</a></p>
-            {acc.ready && !acc.enabled && <p className="note">This copy has no accounts, so the button takes you straight in.</p>}
+        <section className="block"><div className="wrap trust">
+          <h2>How far to trust it</h2>
+          <div>
+            <h3>Reading the filings</h3>
+            <p className="body">We copied {fmt.num(land.reader.total)} figures by hand from five years of accounts at two companies, then had the filing reader find the same ones in the PDFs. It got {fmt.num(land.reader.matched)}. The red mark is the miss, a line a later report presented differently.</p>
+            <Ticks total={land.reader.total} />
+          </div>
+          <div>
+            <h3>What it does not do yet</h3>
+            <ul className="risks">
+              <li>It covers {['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][land.companies.length] ?? land.companies.length} companies: {land.companies.map((c) => c.name).join(', ').replace(/, ([^,]*)$/, ' and $1')}.</li>
+              <li>Prices are closing prices from {fmt.date(s.price_date)}. They do not update by themselves.</li>
+              <li>Pidilite has not been compared with its rivals.</li>
+              <li>No outside auditor has gone over the models.</li>
+              <li>The forecasts are our judgement. That is why you can change them.</li>
+            </ul>
           </div>
         </div></section>
+        <section className="cover last"><div className="wrap">
+          <div className="last-text">
+            <h2>{guess != null ? <>You said <span className="yours">{fmt.inr(guess)}</span>. Build the case for it.</> : 'Build your own case.'}</h2>
+            <p className="lede">Each company comes with a research report, a one-page summary and an Excel model with its formulas intact.</p>
+            <p className="acts">{enter}{!shut && <button className="textlink" onClick={look}>Look around without an account</button>}</p>
+          </div>
+          <div className="papers">{land.companies.filter((c) => c.cover).slice(0, 3).map((c) => <img key={c.id} src={c.cover!} width={840} height={1188} loading="lazy" alt={`First page of the ${c.name} research report`} />)}</div>
+        </div></section>
       </main>}
-      <footer><div className="wrap"><p>For education only, not investment advice. The author is not a SEBI-registered adviser or research analyst.{s && ` Prices are NSE closes on ${fmt.date(s.price_date)}, stored and not live.`} Company names belong to their owners, who have no part in this.</p></div></footer>
+      <footer><div className="wrap"><p>Made by <a href="https://devansh-techn.github.io">Devansh Singh</a>, Mumbai. For education only, not investment advice. The author is not a SEBI-registered adviser or research analyst.{s && ` Prices are NSE closes on ${fmt.date(s.price_date)}, stored and not live.`} Company names belong to their owners, who have no part in this.</p></div></footer>
     </div>
   )
 }

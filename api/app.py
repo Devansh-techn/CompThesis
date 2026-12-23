@@ -28,9 +28,9 @@ OUT = os.environ.get("COMPTHESIS_OUT", os.path.join(ROOT, "out"))
 # Public hosting: no uploads from strangers and no calls to a local model.
 PUBLIC = os.environ.get("COMPTHESIS_PUBLIC", "").lower() in ("1", "true", "yes")
 FRONT = "asian_paints"                             # the company the landing page follows
-MEMBERS = [Depends(accounts.signed_in)]            # everything behind the sign-in
+MEMBERS = [Depends(accounts.signed_in)]            # files and uploads need an account; looking around does not
 
-app = FastAPI(title="CompThesis API", version="0.14")
+app = FastAPI(title="CompThesis API", version="0.15")
 app.add_middleware(GZipMiddleware, minimum_size=2000)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
@@ -162,7 +162,7 @@ def landing_cover(cid: str):
 # ------------------------------------------------------------------ the app
 
 
-@app.get("/api/companies", dependencies=MEMBERS)
+@app.get("/api/companies")
 def companies() -> List[Dict]:
     out = []
     for cid in _company_dirs():
@@ -170,14 +170,14 @@ def companies() -> List[Dict]:
             w = _workspace(cid)
             c = w.get("content", {})
             out.append({"id": cid, "engine": w["engine"], "name": w["name"], "ticker": w["ticker"], "method": w["method"], "short_name": c.get("short_name"),
-                        "subtitle": c.get("subtitle"), "sector": c.get("sector"), "price_date": w["price_date"], "cover": w["files"]["cover"],
+                        "subtitle": c.get("subtitle"), "sector": c.get("sector"), "price_date": w["price_date"], "cover": f"/api/landing/covers/{cid}" if w["files"]["cover"] else None,
                         "report": w["files"]["report"], "chain": w["chain"], **w["result"]})
         except Exception as e:  # a broken project must not hide the others
             out.append({"id": cid, "error": str(e)})
     return out
 
 
-@app.get("/api/companies/{cid}", dependencies=MEMBERS)
+@app.get("/api/companies/{cid}")
 def company(cid: str) -> Dict:
     """Every model for one company: filings, ratios, drivers, statements, valuation, cases, peers and checks."""
     return _workspace(cid)
@@ -189,7 +189,7 @@ class CaseBody(BaseModel):
     inputs: Dict[str, float] = Field(default_factory=dict, max_length=20, description="valuation inputs, such as beta")
 
 
-@app.post("/api/companies/{cid}/case", dependencies=MEMBERS)
+@app.post("/api/companies/{cid}/case")
 def run_case(cid: str, body: CaseBody) -> Dict:
     """Re-run every model with the reader's own assumptions. Nothing is saved."""
     base = _dir(cid)

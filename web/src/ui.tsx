@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { fmt, type Check as CheckT, type Driver, type Grid2, type Heat as HeatT, type Input, type Lever, type Line, type Link } from './api'
+import { useAccount } from './account'
 import { Check, Download, Flag } from './icons'
 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -148,9 +149,11 @@ export function Slider({ l, text, onChange }: { l: Lever; text: string; onChange
 
 /* ---------------------------------------------------------------- pieces */
 export function Docs({ files, asof }: { files: Record<string, string | null>; asof?: string }) {
+  const acc = useAccount(), shut = acc.enabled && !!acc.person?.guest
   return (
     <div className="docs">
-      {[['report', 'Research report'], ['onepager', 'One-page summary'], ['model', 'Excel model']].map(([k, lab]) => <a key={k} href={files[k] ?? undefined} download><Download />{lab}</a>)}
+      {[['report', 'Research report'], ['onepager', 'One-page summary'], ['model', 'Excel model']].map(([k, lab]) => shut ? <a key={k} href="#/sign-up"><Download />{lab}</a> : <a key={k} href={files[k] ?? undefined} download><Download />{lab}</a>)}
+      {shut && <span>Files come with a free account</span>}
       {asof && <span className="asof">{asof}</span>}
     </div>
   )

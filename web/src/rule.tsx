@@ -104,20 +104,20 @@ export function ValueRule({ price, value, model, low, high, rangeLabel, wkLow, w
 /** Room to the right of the price mark, so a value a little above it still fits. */
 export const covMax = (rows: { value?: number; high?: number; price?: number }[]) => Math.max(1.06, ...rows.map((r) => (Math.max(r.value ?? 0, r.high ?? 0) / (r.price ?? 1)) * 1.02))
 /** The same ruler with every price set to 100%, so companies and cases compare. */
-export function CoverageRule({ price, value, low, high, name, max, ink = 'var(--data)', slim = false }: { price: number; value: number; low?: number; high?: number; name: string; max: number; ink?: string; slim?: boolean }) {
+export function CoverageRule({ price, value, low, high, name, max, ink = 'var(--data)', slim = false, tall = false }: { price: number; value: number; low?: number; high?: number; name: string; max: number; ink?: string; slim?: boolean; tall?: boolean }) {
   const [ref, W] = useWidth<HTMLDivElement>()
   const id = useId()
   const v = useTween(value)
   const x = (n: number) => (Math.min(n / price, max) / max) * W
-  const a = x(Math.max(0, Math.min(v, price))), b = x(Math.max(v, price)), h = slim ? 16 : 28
+  const a = x(Math.max(0, Math.min(v, price))), b = x(Math.max(v, price)), h = slim ? 16 : tall ? 48 : 28, y = h + 16
   return (
     <div ref={ref} className="cov-rule">
-      <svg className="rule" width={W} height={slim ? 20 : low == null ? 36 : 56} role="img" aria-label={`${name}: value is ${fmt.pct(value / price, 0)} of the price`}>
+      <svg className="rule" width={W} height={slim ? 20 : low == null ? h + 8 : h + 28} role="img" aria-label={`${name}: value is ${fmt.pct(value / price, 0)} of the price`}>
         <defs><Hatch id={id} color={ink} gap={6} weight={0.5} /></defs>
         {W > 0 && <>
           <rect x="0" y={slim ? 2 : 4} width={a} height={h} fill={ink} />
           <rect x={a} y={(slim ? 2 : 4) + 0.5} width={Math.max(b - a, 0)} height={h - 1} fill={`url(#${id})`} stroke={ink} strokeWidth="1" />
-          {low != null && high != null && <path d={`M${x(low)} 40v8M${x(high)} 40v8M${x(low)} 44H${x(high)}`} stroke="var(--ink-3)" strokeWidth="1.5" fill="none" />}
+          {low != null && high != null && <path d={`M${x(low)} ${y - 4}v8M${x(high)} ${y - 4}v8M${x(low)} ${y}H${x(high)}`} stroke="var(--ink-3)" strokeWidth="1.5" fill="none" />}
         </>}
       </svg>
     </div>

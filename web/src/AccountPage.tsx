@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { explain, useAccount } from './account'
 import { fmt, type Landing } from './api'
+import { Brand } from './brand'
 import { useGuess } from './guess'
 import { Hatch } from './rule'
 import { useWidth } from './ui'
@@ -31,11 +32,11 @@ function Side({ land }: { land: Landing | null }) {
   return (
     <div className="side-art" ref={ref}>
       {s && W > 0 && <>
-        <p>{guess != null ? <>You said <span className="num">{fmt.inr(guess)}</span> for a share of {s.name}. The market says <span className="num">{fmt.price(s.price)}</span>.</> : <>A share of {s.name} costs <span className="num">{fmt.price(s.price)}</span>. The working behind ours is inside.</>}</p>
+        <p>{guess != null ? <>You said <span className="num yours">{fmt.inr(guess)}</span> for a share of {s.name}. The market says <span className="num">{fmt.price(s.price)}</span>.</> : <>A share of {s.name} costs <span className="num">{fmt.price(s.price)}</span>. The working behind ours is inside.</>}</p>
         <svg width={W} height="72" role="img" aria-label={guess != null ? `Your guess ${fmt.inr(guess)} against the price ${fmt.price(s.price)}` : `Price ${fmt.price(s.price)}`}>
           <defs><Hatch id={id} color="var(--cover-ink)" gap={7} weight={0.6} /></defs>
           <rect x="0.5" y="8.5" width={x(s.price) - 1} height="55" fill={`url(#${id})`} stroke="var(--cover-ink)" className="draw" />
-          {guess != null && <path d={`M${x(guess)} 0V72`} stroke="var(--cover-ink)" strokeWidth="4" />}
+          {guess != null && <path d={`M${x(guess)} 0V72`} stroke="var(--yours)" strokeWidth="4" />}
         </svg>
       </>}
     </div>
@@ -74,7 +75,7 @@ export function AccountPage({ mode, land, next }: { mode: Mode; land: Landing | 
   }
   const shell = (title: string, body: ReactNode, foot?: ReactNode) => (
     <div className="account">
-      <div className="cover"><a className="brand" href="#/">CompThesis</a><Side land={land} /></div>
+      <div className="cover"><Brand /><Side land={land} /></div>
       <main><div className="form"><h1>{title}</h1>{body}{foot && <p className="foot">{foot}</p>}</div></main>
     </div>
   )
@@ -102,5 +103,6 @@ export function AccountPage({ mode, land, next }: { mode: Mode; land: Landing | 
       <button className="cta" type="submit" disabled={busy || !acc.ready}>{busy ? B[1] : B[0]}</button>
     </form>
     {acc.google && (mode === 'sign-in' || mode === 'sign-up') && <button className="btn wide-btn" disabled={busy} onClick={() => run(acc.withGoogle)}>Continue with Google</button>}
+    {(mode === 'sign-in' || mode === 'sign-up') && <button className="textlink" onClick={() => { acc.open(); go() }}>Look around without an account</button>}
   </>, mode === 'sign-in' ? <>New here? <a href="#/sign-up">Create an account</a></> : mode === 'sign-up' ? <>Already have one? <a href="#/sign-in">Sign in</a></> : <a href="#/sign-in">Back to sign in</a>)
 }

@@ -95,8 +95,8 @@ Ke not flexed with the scenario WACC delta (roll-forward and associates use base
 ## 8. Validation
 * 42 automated tests: hand-checkable maths, forecast integrity, and the workbook recalculated in LibreOffice matching
   the Python engine to 1e-9 on every model row, DCF output, sensitivity and exit grid, scenario sheet and implied metric.
-* Independent audit (fresh reviewer, Dec 2026): all 383 transcribed figures matched the filings; findings fixed in v0.3.
-* Second independent audit (v0.4): see data/asian_paints/VALUATION_NOTE.md.
+* Internal review by a separate AI reviewer, not a third-party audit (Dec 2026): all 383 transcribed figures matched the filings; findings fixed in v0.3.
+* Second internal review (v0.4): see data/asian_paints/VALUATION_NOTE.md.
 
 
 ## Extraction (v0.7)

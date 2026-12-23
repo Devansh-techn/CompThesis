@@ -1,4 +1,4 @@
-# Asian Paints (NSE: ASIANPAINT): CompThesis valuation (v0.4, two independent audits)
+# Asian Paints (NSE: ASIANPAINT): CompThesis valuation (checked twice by a separate AI reviewer, not a third-party audit)
 
 Price ₹2,485.00 (NSE close, 22 Dec 2026) · Valuation date 31 Mar 2026, rolled forward to 22 Dec 2026 · INR crore
 
@@ -63,10 +63,10 @@ To justify ₹2,485, one of these must hold:
 * **EBITDA margin** 17.5% → 19.4%.
 * **Net income** ₹4,850 cr → ₹7,595 cr.
 
-## Audits
+## Internal reviews
 
-* **First audit:** all 383 transcribed figures matched the filings, and all findings were fixed.
-* **Second audit:**
+* **First review:** all 383 transcribed figures matched the filings, and all findings were fixed.
+* **Second review:**
   * **Clean:** no critical issues. The three-stage DCF reproduced exactly, and every peer input matched the filings.
   * **Fixed:**
     * FY27 price/mix now matches the H1 evidence (+₹29/share).

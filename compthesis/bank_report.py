@@ -235,15 +235,15 @@ def charts(d: BankReportData) -> Dict[str, str]:
     out["cd"] = ch.line_actual_forecast(yl, cd, nH, "Credit-deposit ratio", fmt="{:.0f}")
     sg = d.sens["grid"]
     r = d.r
-    rows = [{"label": "52-week range", "low": d.meta["fifty_two_week_low"], "high": d.meta["fifty_two_week_high"], "color": "#d5dbe3"},
+    rows = [{"label": "52-week range", "low": d.meta["fifty_two_week_low"], "high": d.meta["fifty_two_week_high"], "color": ch.GRID},
             *([{"label": "Peers: P/B (min-max)", "low": d.peers["implied"]["pb"]["low"], "high": d.peers["implied"]["pb"]["high"],
                  "mid": d.peers["implied"]["pb"]["mid"]},
                 {"label": "Peers: P/E (min-max)", "low": d.peers["implied"]["pe"]["low"], "high": d.peers["implied"]["pe"]["high"],
                  "mid": d.peers["implied"]["pe"]["mid"]}] if d.peers else []),
-            {"label": "Ke ±1pp", "low": sg[2][4], "high": sg[2][0], "mid": r.value_per_share, "color": "#257de0"},
-            {"label": "Long-run ROE ±3pp", "low": sg[0][2], "high": sg[4][2], "mid": r.value_per_share, "color": "#257de0"},
+            {"label": "Ke ±1pp", "low": sg[2][4], "high": sg[2][0], "mid": r.value_per_share, "color": ch.SOFT},
+            {"label": "Long-run ROE ±3pp", "low": sg[0][2], "high": sg[4][2], "mid": r.value_per_share, "color": ch.SOFT},
             {"label": "Ke and ROE together", "low": min(min(x) for x in sg), "high": max(max(x) for x in sg),
-             "mid": r.value_per_share, "color": "#9cc3ef", "mid_label": False}]
+             "mid": r.value_per_share, "color": ch.PALE, "mid_label": False}]
     out["football"] = ch.football_field(rows, r.price, w=4.4, h=2.6)
     out["football_cover"] = ch.football_field(rows, r.price, w=4.6, h=2.4)
     out["build"] = ch.ev_composition([("Book value", r.bv0), ("PV residual income", r.pv_ri),
@@ -277,9 +277,9 @@ def build_context(d: BankReportData) -> Dict:
 FULL = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>{{ c.title }} - equity research</title><style>{{ css|safe }}</style></head><body>
 <section class="page">
  <div class="top">
-  <div><div class="kicker">Equity research · {{ c.sector }} · {{ report_date }}</div><h1>{{ c.title }}</h1><div class="sub">{{ c.subtitle }}</div>
+  <div><div class="kicker">Equity research, {{ report_date }}<br>{{ c.sector }}</div><h1>{{ c.title }}</h1><div class="sub">{{ c.subtitle }}</div>
    <div class="small" style="margin-top:4px">{% if author %}Prepared by {{ author }} using {{ platform }}{% else %}Prepared with {{ platform }}{% endif %}</div></div>
-  <div class="rating"><div class="kicker">Rating</div><div class="r">{{ f.rating }}</div>
+  <div class="rating"><div class="kicker">Rating</div><div class="r">{{ f.rating|capitalize }}</div>
    <table class="kv" style="width:auto"><tr><td>Price</td><td>{{ f.price }}</td></tr><tr><td>Fair value (residual income)</td><td><b>{{ f.target }}</b></td></tr>
    <tr><td>Upside / (downside)</td><td>{{ f.upside }}</td></tr><tr><td>Price implies long-run ROE</td><td>{{ f.implied_roe }}</td></tr></table></div>
  </div>
@@ -287,7 +287,7 @@ FULL = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>{{ c.title }}
   <div>
    <p class="headline">{{ headline }}</p>
    <div class="thesis">{% for x in thesis %}<h3>{{ x.title }}</h3><p>{{ x.text }}</p>{% endfor %}</div>
-   <h3>Valuation range (₹ per share; diamond = base value, orange line = price)</h3>
+   <h3>Valuation range (₹ per share; diamond = base value, black line = price)</h3>
    <div class="chart">{{ ch.football_cover|safe }}</div>
   </div>
   <div>
@@ -391,9 +391,9 @@ ONEPAGER = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>{{ c.titl
 body { font-size: 8.6pt; } h3 { margin: 6px 0 2px; } .thesis p { margin-bottom: 4px; }</style></head><body>
 <section>
  <div class="top">
-  <div><div class="kicker">Equity research summary · {{ c.sector }} · {{ report_date }}</div><h1>{{ c.title }}</h1><div class="sub">{{ c.subtitle }}</div>
-   <div class="small" style="margin-top:3px">{% if author %}Prepared by {{ author }} using {{ platform }}{% else %}Prepared with {{ platform }}{% endif %} · NSE: {{ c.nse }}</div></div>
-  <div class="rating"><div class="kicker">Rating</div><div class="r">{{ f.rating }}</div>
+  <div><div class="kicker">Equity research summary, {{ report_date }}<br>{{ c.sector }}</div><h1>{{ c.title }}</h1><div class="sub">{{ c.subtitle }}</div>
+   <div class="small" style="margin-top:3px">{% if author %}Prepared by {{ author }} using {{ platform }}{% else %}Prepared with {{ platform }}{% endif %}. NSE: {{ c.nse }}</div></div>
+  <div class="rating"><div class="kicker">Rating</div><div class="r">{{ f.rating|capitalize }}</div>
    <table class="kv" style="width:auto"><tr><td>Price</td><td>{{ f.price }}</td></tr><tr><td>Fair value</td><td><b>{{ f.target }}</b></td></tr><tr><td>Upside / (downside)</td><td>{{ f.upside }}</td></tr></table></div>
  </div>
  <p class="headline">{{ headline }}</p>
@@ -413,7 +413,7 @@ body { font-size: 8.6pt; } h3 { margin: 6px 0 2px; } .thesis p { margin-bottom: 
    {% if t.peers %}<tr><td>Peers: P/B / P/E median value</td><td>{{ f.peer_val_pb }} / {{ f.peer_val_pe }}</td></tr>
    <tr><td>P/B, P/E vs peer median (consol.)</td><td>{{ f.subj_pb }} vs {{ f.peer_pb_med }}, {{ f.subj_pe }} vs {{ f.peer_pe_med }}</td></tr>{% endif %}</table>
    <div class="cap" style="margin-top:6px">Valuation range (₹ per share)</div><div class="chart">{{ ch.football|safe }}</div>
-   <div class="src">Diamond = base or peer-median value; orange line = price. Peer rows: consolidated FY26 multiples of ICICI, Kotak and Axis applied to HDFC Bank.</div>
+   <div class="src">Diamond = base or peer-median value; black line = price. Peer rows: consolidated FY26 multiples of ICICI, Kotak and Axis applied to HDFC Bank.</div>
   </div>
  </div>
  <p class="disc">{{ c.disclaimer }} Sources: {{ c.onepager_sources }} Full report and model: CompThesis.</p>
@@ -432,7 +432,7 @@ def build(project_path: str, out_dir: str) -> Dict[str, str]:
     html = render_html(d)
     os.makedirs(out_dir, exist_ok=True)
     stem = d.raw["company"]["ticker"]
-    foot = f"{d.raw['company']['name']} · {d.cfg.get('platform', 'CompThesis')} · Educational use only, not investment advice"
+    foot = f"{d.raw['company']['name']}. {d.cfg.get('platform', 'CompThesis')}. Educational use only, not investment advice"
     paths = {}
     for kind, h in html.items():
         hp = os.path.join(out_dir, f"{stem}_{'Research_Report' if kind == 'full' else 'One_Pager'}.html")

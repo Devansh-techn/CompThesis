@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -12,15 +12,15 @@ export function useStill() {
 }
 
 /** How far a section has scrolled, 0 to 1, eased a little so a mouse wheel does not make it jump.
- *  pinned: from its top reaching the top of the window to its end reaching the bottom. Otherwise: while it crosses the window. */
-export function useScroll(ref: RefObject<HTMLElement | null>, pinned = true) {
+ *  It runs from the section's top reaching the top of the window to its end reaching the bottom. */
+export function useScroll(ref: RefObject<HTMLElement | null>) {
   const [p, setP] = useState(0)
   useEffect(() => {
     let now = -1, id = 0
     const target = () => {
       const r = ref.current?.getBoundingClientRect()
       if (!r) return 0
-      return clamp(pinned ? -r.top / Math.max(r.height - innerHeight, 1) : (innerHeight - r.top) / (innerHeight + r.height))
+      return clamp(-r.top / Math.max(r.height - innerHeight, 1))
     }
     const step = () => {
       const t = target()
@@ -33,20 +33,6 @@ export function useScroll(ref: RefObject<HTMLElement | null>, pinned = true) {
     kick()
     addEventListener('scroll', kick, { passive: true }); addEventListener('resize', kick)
     return () => { removeEventListener('scroll', kick); removeEventListener('resize', kick); cancelAnimationFrame(id) }
-  }, [ref, pinned])
+  }, [ref])
   return p
-}
-
-/** True once the element has come into view, and stays true. */
-export function useSeen<T extends HTMLElement>(margin = '0px 0px -20% 0px') {
-  const ref = useRef<T>(null)
-  const [seen, set] = useState(false)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { set(true); io.disconnect() } }, { rootMargin: margin })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [margin])
-  return [ref, seen] as const
 }

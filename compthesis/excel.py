@@ -23,10 +23,10 @@ BLUE = Font(name="Calibri", size=10, color="0000FF")
 BLACK = Font(name="Calibri", size=10, color="000000")
 BOLD = Font(name="Calibri", size=10, bold=True)
 TITLE = Font(name="Calibri", size=14, bold=True)
-HDR_FILL = PatternFill("solid", fgColor="2F3640")
+HDR_FILL = PatternFill("solid", fgColor="17392F")
 HDR_FONT = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
-SEC_FILL = PatternFill("solid", fgColor="DDE2E8")
-FC_FILL = PatternFill("solid", fgColor="F3F6F9")
+SEC_FILL = PatternFill("solid", fgColor="DCE8D8")
+FC_FILL = PatternFill("solid", fgColor="EEF4EA")
 TOP = Border(top=Side(style="thin"))
 
 MONEY = '#,##0.0;(#,##0.0);"-"'

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { useAccount } from './account'
 import { api, fmt, type Extraction } from './api'
 import { Check, Flag, Page } from './icons'
 import { Section } from './ui'
@@ -17,6 +18,7 @@ export function ExtractView({ top, enabled }: { top: ReactNode; enabled: boolean
     setName(f.name); setBusy(true); setErr(null); setRes(null)
     api.extract(f).then(setRes).catch((e: Error) => setErr(e.message)).finally(() => setBusy(false))
   }
+  const acc = useAccount(), guest = acc.enabled && !!acc.person?.guest
   const passed = res ? res.checks.filter((c) => c.ok).length : 0
   return (
     <>
@@ -24,7 +26,9 @@ export function ExtractView({ top, enabled }: { top: ReactNode; enabled: boolean
         {top}
         <div className="title"><div><h1>Read the statements out of an annual report</h1>
           <p className="sub">Give it a PDF and it finds the balance sheet, profit and loss and cash flow, reads two years of every line, and checks that they add up. Fixed rules, no AI.</p></div></div>
-        {enabled ? (
+        {enabled && guest ? (
+          <div className="gate"><p>Reading a filing of your own needs an account. It is free.</p><a className="cta" href="#/sign-up">Create an account</a></div>
+        ) : enabled ? (
           <div className={`drop${over ? ' over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
             onDrop={(e) => { e.preventDefault(); setOver(false); run(e.dataTransfer.files[0]) }}>
             <Page />

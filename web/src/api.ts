@@ -61,6 +61,9 @@ export type Extraction = {
   unmatched: Record<string, number>
 }
 
+/** Text from the models is typed with straight apostrophes; print the proper one. */
+const tidy = (_: string, v: unknown) => typeof v === 'string' ? v.replace(/(\w)'(?=\w)|(s)'(?= )/g, '$1$2’') : v
+
 async function j<T>(r: Response): Promise<T> {
   if (!r.ok) {
     if (r.status === 401 && !r.url.endsWith('/api/session')) window.dispatchEvent(new Event('ct-signed-out'))
@@ -68,7 +71,7 @@ async function j<T>(r: Response): Promise<T> {
     try { const b = await r.json(); if (b.detail) msg = typeof b.detail === 'string' ? b.detail : JSON.stringify(b.detail) } catch { /* not JSON */ }
     throw new Error(msg)
   }
-  return r.json() as Promise<T>
+  return JSON.parse(await r.text(), tidy) as T
 }
 
 export const api = {

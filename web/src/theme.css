@@ -1,35 +1,38 @@
-/* Every colour in the app lives here. Changing the theme means changing this file only. */
+/* Every colour in the app lives here. Changing the theme means changing this file only.
+   The source is an accountant's columnar pad: green cloth cover, pale green ruled paper, black figures,
+   red ink for minus, and a blue pen for anything the reader changes. */
 :root {
-  /* cover: the band at the top of each page, like the cloth on a bound report */
-  --cover: #1f2328;
-  --cover-ink: #f5f6f7;
-  --cover-ink-2: #b9bfc6;
-  --cover-line: rgba(245, 246, 247, 0.18);
-  --cover-neg: #f0a59c;
-  --cover-pos: #9ad1b0;
-  --cover-hold: #e6c983;
-  --paper: #ffffff;         /* a page of an annual report lying on the cover */
-  --mark: #cfd8e8;          /* the marker drawn over figures on that page */
+  /* cover: the cloth */
+  --cover: #17392f;
+  --cover-ink: #f3f7ef;
+  --cover-ink-2: #b4c8bb;
+  --cover-line: rgba(243, 247, 239, 0.2);
+  --cover-neg: #ffb0a3;
+  --cover-pos: #a6dcb8;
+  --cover-hold: #ecd08a;
+  --yours: #a9c7ff;         /* the reader's own guess, blue pen on the cloth */
+  --paper: #fffffb;         /* a page of an annual report lying on the cover */
+  --mark: #cfe2c4;          /* the figures picked out on that page */
 
-  /* pages */
-  --ground: #ffffff;
-  --ground-2: #f4f5f6;
-  --ink: #171a1e;
-  --ink-2: #4a5159;
-  --ink-3: #69717a;
-  --line: rgba(23, 26, 30, 0.13);
-  --line-strong: rgba(23, 26, 30, 0.42);
+  /* pages: the paper */
+  --ground: #fcfdfa;
+  --ground-2: #e8f0e3;      /* the pad's green: forecast years and quiet panels */
+  --ink: #15231d;
+  --ink-2: #43524a;
+  --ink-3: #5d6c64;
+  --line: rgba(23, 57, 47, 0.15);
+  --line-strong: rgba(23, 57, 47, 0.46);
 
   /* data */
-  --data: #171a1e;          /* our value, reported figures, the subject company */
-  --data-2: #9aa1a9;        /* comparison series */
-  --accent: #1f4fa3;        /* what the reader changes: sliders and what-if lines */
-  --edit: #1f4fa3;          /* figures the reader may change: blue, as in the Excel model */
-  --edit-wash: #e9eef8;
-  --neg: #a4322a;
-  --pos: #22683f;
-  --hold: #7a5a10;
-  --heat-neg: 164, 50, 42;  /* sensitivity shading, as r, g, b */
-  --heat-pos: 34, 104, 63;
-  --focus: #171a1e;
+  --data: #236a4c;          /* our value, reported figures, the subject company */
+  --data-2: #9db3a5;        /* comparison series */
+  --accent: #1f55b5;        /* what the reader changes: sliders and what-if lines */
+  --edit: #1f55b5;          /* figures the reader may change: blue, as in the Excel model */
+  --edit-wash: #e4ecfa;
+  --neg: #b3271e;
+  --pos: #1d6b45;
+  --hold: #7a5810;
+  --heat-neg: 179, 39, 30;  /* sensitivity shading, as r, g, b */
+  --heat-pos: 35, 106, 76;
+  --focus: #1f55b5;
 }

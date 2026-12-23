@@ -1,7 +1,6 @@
 """Static charts for the PDF research report (matplotlib -> inline SVG).
 
-Colour roles follow a validated categorical order (slot 1 blue, slot 2 orange, slot 3 aqua) with neutral greys for
-context series. No dual axes; direct labels where there are few series; text in text colours, never series colours.
+One green carries our figures; forecasts, ranges and rivals are paler steps of it, and the price is a black line. No dual axes; direct labels where there are few series; text in text colours, never series colours.
 """
 from __future__ import annotations
 
@@ -15,8 +14,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib import font_manager  # noqa: E402
 
-S1, S2, S3 = "#257de0", "#f47230", "#00b894"
-INK, INK2, GRID, NEUTRAL, LIGHT = "#1b2430", "#5b6573", "#e3e7ec", "#9aa4b1", "#c9d6e6"
+# The same colours as the web app (web/src/theme.css): one green for our figures, paler greens for forecasts, ranges and rivals.
+S1, SOFT, PALE = "#236a4c", "#6ba386", "#a9c8b7"
+INK, INK2, GRID, NEUTRAL, LIGHT = "#15231d", "#5d6c64", "#dde6dc", "#93a39a", "#c6d6cb"
 FONT = "Source Sans 3"
 
 logging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR)
@@ -80,7 +80,7 @@ def hbar(labels: Sequence[str], values: Sequence[float], fmt: str = "{:.1f}%", w
 def bars_actual_forecast(years: List[str], values: List[float], n_actual: int, ylabel: str, fmt="{:,.0f}",
                          w=3.4, h=1.8, label_every=1) -> str:
     fig, ax = plt.subplots(figsize=(w, h))
-    cols = [S1 if i < n_actual else "#9cc3ef" for i in range(len(values))]
+    cols = [S1 if i < n_actual else PALE for i in range(len(values))]
     ax.bar(range(len(values)), values, color=cols, width=0.62)
     for i, v in enumerate(values):
         if i % label_every == 0 or i == len(values) - 1:
@@ -133,15 +133,16 @@ def football_field(rows: List[Dict], price: float, w=6.9, h=2.3) -> str:
     n = len(rows)
     for i, r in enumerate(rows):
         y = n - 1 - i
-        ax.barh(y, r["high"] - r["low"], left=r["low"], color=r.get("color", "#9cc3ef"), height=0.5)
+        ax.barh(y, r["high"] - r["low"], left=r["low"], color=r.get("color", PALE), height=0.5)
         ax.text(r["low"], y, f"{r['low']:,.0f}  ", ha="right", va="center", fontsize=7, color=INK2)
         ax.text(r["high"], y, f"  {r['high']:,.0f}", ha="left", va="center", fontsize=7, color=INK2)
         if r.get("mid") is not None:
             ax.plot([r["mid"]], [y], marker="D", color=INK, ms=4.5)
             if r.get("mid_label", True):
                 ax.text(r["mid"], y + 0.34, f"{r['mid']:,.0f}", ha="center", va="bottom", fontsize=6.8, color=INK)
-    ax.axvline(price, color=S2, lw=1.6)
-    ax.text(price, n - 0.45, f"Price {price:,.0f}", color=INK, fontsize=7.5, ha="center", va="bottom")
+    ax.axvline(price, color=INK, lw=1.6)
+    ax.text(price, n - 0.45, f"Price {price:,.0f}", color=INK, fontsize=7.5, ha="center", va="bottom",
+            bbox={"facecolor": "white", "edgecolor": "none", "pad": 1.2})
     ax.set_yticks(range(n), [r["label"] for r in rows][::-1], fontsize=7.5)
     ax.tick_params(axis="y", length=0)
     ax.grid(axis="y", visible=False)
@@ -180,7 +181,7 @@ def ev_composition(parts: List[tuple], w=6.9, h=0.85) -> str:
     fig, ax = plt.subplots(figsize=(w, h))
     left = 0.0
     total = sum(v for _, v in parts)
-    cols = [S1, S3, S2]
+    cols = [S1, SOFT, LIGHT]          # nearer years darker
     for i, (lab, v) in enumerate(parts):
         ax.barh(0, v, left=left, color=cols[i % 3], height=0.55, edgecolor="white", linewidth=2)
         ax.text(left + v / 2, 0.36, f"{lab}  {v / total:.0%}", ha="center", va="bottom", fontsize=7.2, color=INK)

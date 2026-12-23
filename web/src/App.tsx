@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, fmt, type Accounts, type CompanyListItem, type Features, type Landing } from './api'
 import { AccountProvider, useAccount } from './account'
+import { Brand } from './brand'
 import { AccountPage, type Mode } from './AccountPage'
 import { CompanyPage, isTab, TABS } from './CompanyPage'
 import { ExtractView } from './ExtractView'
@@ -38,7 +39,7 @@ function Me() {
   const acc = useAccount(), menu = useMenu(), p = acc.person
   if (!p) return null
   const out = () => { void acc.signOut().then(() => { location.hash = '/' }) }
-  if (!acc.enabled) return <button onClick={out}>Leave</button>
+  if (p.guest) return acc.enabled ? <a href="#/sign-in">Sign in</a> : <button onClick={out}>Leave</button>
   return (
     <details className="menu me" ref={menu}>
       <summary aria-label={`Account: ${p.name ?? p.email}`}>{(p.name ?? p.email ?? '').split(/[ @]/)[0]}<Chevron /></summary>
@@ -51,7 +52,7 @@ export function Masthead({ list, view, features }: { list: CompanyListItem[] | n
   const menu = useMenu()
   return (
     <header className="masthead">
-      <a className="brand" href="#/">CompThesis</a>
+      <Brand />
       <nav aria-label="Main">
         <details className="menu" ref={menu}>
           <summary>Companies<Chevron /></summary>
@@ -84,19 +85,19 @@ function Pages({ features, down }: { features: Features | null; down: string | n
   const [err, setErr] = useState<string | null>(null)
   const next = useRef('/')
   useEffect(() => {
-    const on = () => setView(parse(location.hash))
+    const on = () => { const v = parse(location.hash); if (v.kind !== 'account') next.current = location.hash.replace(/^#/, '') || '/'; setView(v) }
     window.addEventListener('hashchange', on)
     api.landing().then(setLand).catch((e: Error) => setErr(e.message))
     return () => window.removeEventListener('hashchange', on)
   }, [])
   useEffect(() => { if (acc.recovery) location.hash = '/reset' }, [acc.recovery])
-  const inside = !!acc.person, guarded = view.kind === 'company' || view.kind === 'models' || view.kind === 'extract'
+  const inside = !!acc.person, member = inside && !acc.person?.guest, guarded = view.kind === 'company' || view.kind === 'models' || view.kind === 'extract'
   useEffect(() => {
     if (!acc.ready) return
     if (!inside && guarded) { next.current = location.hash.replace(/^#/, ''); location.replace('#/sign-in') }
-    if (inside && view.kind === 'account' && view.mode !== 'reset') location.replace(`#${next.current}`)
-  }, [acc.ready, inside, guarded, view])
-  const account = view.kind === 'account' && !(inside && view.mode !== 'reset') ? view.mode : null
+    if (member && view.kind === 'account' && view.mode !== 'reset') location.replace(`#${next.current}`)
+  }, [acc.ready, inside, member, guarded, view])
+  const account = view.kind === 'account' && !(member && view.mode !== 'reset') ? view.mode : null
   useEffect(() => {
     if (inside && !account) return
     scrollTo(0, 0)
@@ -110,6 +111,7 @@ function Pages({ features, down }: { features: Features | null; down: string | n
 }
 
 function Inside({ view, features }: { view: View; features: Features | null }) {
+  const acc = useAccount()
   const [list, setList] = useState<CompanyListItem[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => { api.companies().then(setList).catch((e: Error) => setErr(e.message)) }, [])
@@ -133,11 +135,12 @@ function Inside({ view, features }: { view: View; features: Features | null }) {
         : view.kind === 'models' ? <ModelsPage top={top} list={list} extract={!!features?.extract} />
         : view.kind === 'extract' ? <ExtractView top={top} enabled={features?.extract ?? null} />
           : !list ? <div className="cover wait"><div className="wrap">{top}</div></div>
-            : !co || co.error ? <div className="cover wait"><div className="wrap">{top}<p className="error" role="alert">{co?.error ? `This company's model did not load: ${co.error}` : 'There is no company at this address. Pick one from the Companies menu.'}</p></div></div>
-              : <CompanyPage key={co.id} id={co.id} tab={view.tab} co={co} top={top} localAi={!!features?.local_ai} />}
+            : !co || co.error ? <div className="cover wait"><div className="wrap">{top}<p className="error" role="alert">{co?.error ? `This company’s model did not load: ${co.error}` : 'There is no company at this address. Pick one from the Companies menu.'}</p></div></div>
+              : <CompanyPage key={co.id} id={co.id} tab={view.tab} co={co} top={top} localAi={!!features?.local_ai && !(acc.enabled && acc.person?.guest)} />}
       <footer><div className="wrap">
         {co && others.length > 0 && <p style={{ marginBottom: 16, color: 'var(--ink)' }}>Read next: {others.map((c, i) => <span key={c.id}>{i > 0 && ' or '}<a href={`#/company/${c.id}`}>{c.short_name ?? c.name}</a></span>)}</p>}
         {features?.extract && <p><a href="#/extract">Read a filing</a> of your own</p>}
+        <p>Made by <a href="https://devansh-techn.github.io">Devansh Singh</a>, Mumbai.</p>
         <p>For education only, not investment advice. The author is not a SEBI-registered adviser or research analyst.</p>
       </div></footer>
     </>

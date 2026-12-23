@@ -166,5 +166,5 @@
  "disclaimer": "This report was prepared with CompThesis for educational and informational purposes only. It is not investment advice or a recommendation to buy, sell or hold any security, and the author is not a SEBI-registered investment adviser or research analyst. Figures come from public filings and sources believed to be reliable, but their accuracy and completeness are not guaranteed. Forecasts and valuations depend on assumptions that may prove wrong. Readers should do their own research and consult a registered adviser before making investment decisions.",
  "shareholding_provider": "Upstox",
  "mix_source": "Source: FY2025-26 consolidated financial statements, Note 46 (segment revenue after inter-segment eliminations).",
- "audit_note": "The model was reviewed by an independent auditor (transcription, mapping, valuation and report claims); its findings are fixed or disclosed."
+ "audit_note": "The model was reviewed by a separate AI reviewer (transcription, mapping, valuation and report claims; an internal check, not a third-party audit); its findings are fixed or disclosed."
 }

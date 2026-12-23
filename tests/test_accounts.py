@@ -34,24 +34,26 @@ def wall(monkeypatch):
     return TestClient(app), good, asked
 
 
-CLOSED = [("GET", "/api/companies"), ("GET", "/api/companies/pidilite"), ("POST", "/api/companies/pidilite/case"), ("GET", "/api/companies/pidilite/files/model"),
-          ("GET", "/api/companies/pidilite/files/cover"), ("GET", "/api/companies/pidilite/commentary"), ("POST", "/api/extract")]
+CLOSED = [("GET", "/api/companies/pidilite/files/model"), ("GET", "/api/companies/pidilite/files/report"), ("GET", "/api/companies/pidilite/commentary"), ("POST", "/api/extract")]
+OPEN = {"/api/health", "/api/session", "/api/landing", "/api/landing/covers/{cid}", "/api/companies", "/api/companies/{cid}", "/api/companies/{cid}/case"}
 
 
 def test_every_route_is_either_listed_open_or_guarded():
     """A route added later is caught here if it forgets the guard."""
-    open_ = {"/api/health", "/api/session", "/api/landing", "/api/landing/covers/{cid}"}
     for r in app.routes:
-        if getattr(r, "path", "").startswith("/api/") and r.path not in open_:
+        if getattr(r, "path", "").startswith("/api/") and r.path not in OPEN:
             assert any(d.dependency is acc.signed_in for d in r.dependencies), r.path
 
 
-def test_signed_out_people_see_only_the_landing_page(wall):
+def test_guests_can_look_around_but_not_take_files(wall):
     c, _, _ = wall
     for m, u in CLOSED:
         assert c.request(m, u, **({"json": {}} if m == "POST" else {})).status_code == 401, u
     assert c.get("/api/health").json()["accounts"] == {"url": BASE, "key": "publishable"}
     assert c.get("/api/landing").status_code == 200 and c.get("/api/landing/covers/pidilite").headers["content-type"] == "image/png"
+    for x in c.get("/api/companies").json():
+        assert c.get(x["cover"]).status_code == 200          # nothing a guest sees points at a closed address
+    assert c.post("/api/companies/pidilite/case", json={"levers": {"cogs_delta": 0.01}}).status_code == 200
 
 
 def test_sign_in_opens_the_app_and_sign_out_closes_it(wall):
@@ -61,11 +63,10 @@ def test_sign_in_opens_the_app_and_sign_out_closes_it(wall):
     ck = r.headers["set-cookie"]
     assert "HttpOnly" in ck and re.search("samesite=lax", ck, re.I) and "Path=/api" in ck
     for _ in range(3):
-        assert c.get("/api/companies/pidilite").status_code == 200
-    assert c.get("/api/companies/pidilite/files/onepager").status_code == 200      # plain links work too
+        assert c.get("/api/companies/pidilite/files/onepager").status_code == 200   # plain links carry the cookie
     assert len(asked) == 1                                                        # remembered, not asked every time
     c.delete("/api/session")
-    assert c.get("/api/companies").status_code == 401
+    assert c.get("/api/companies/pidilite/files/onepager").status_code == 401
 
 
 def test_cookie_is_secure_over_https(wall):

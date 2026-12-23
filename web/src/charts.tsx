@@ -75,7 +75,7 @@ export function YearLine({ title, years, vals, ours, f, nHist }: YearProps) {
   )
 }
 
-/** Where rivals' multiples would put the shares, against our value and the price, on one rupee scale. */
+/** Where rivals’ multiples would put the shares, against our value and the price, on one rupee scale. */
 export function Ranges({ rows, value, price, mine }: { rows: Implied[]; value: number; price: number; mine: boolean }) {
   const [ref, W] = useWidth<HTMLElement>()
   const max = Math.max(price, value, ...rows.map((r) => r.high)) * 1.06, small = W < 560

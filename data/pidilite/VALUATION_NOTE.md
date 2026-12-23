@@ -1,4 +1,4 @@
-# Pidilite Industries (NSE: PIDILITIND): CompThesis valuation (v0.7, second company, independently audited)
+# Pidilite Industries (NSE: PIDILITIND): CompThesis valuation (second company, checked by a separate AI reviewer)
 
 Price ₹1,580.50 (NSE close, 22 Dec 2026) · Valuation date 31 Mar 2026, rolled forward to 22 Dec 2026 · INR crore
 
@@ -46,7 +46,7 @@ To justify ₹1,580.50, one of these must hold:
 * The Excel workbook recalculates to the Python value (₹596.31); checks: PASS WITH WARNINGS (value
   beyond the forecast > 75% of EV).
 
-## Independent audit (23 Dec 2026)
+## Internal review by a separate AI reviewer, not a third-party audit (23 Dec 2026)
 
 * **Clean:** every transcribed number matched the filings; segment history, notes, valuation inputs, report facts and
   the Excel recalculation verified; independent DCF ₹597.99 vs model ₹598.02 (before the fixes below).

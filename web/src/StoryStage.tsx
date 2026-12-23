@@ -82,7 +82,7 @@ export function StoryStage({ s, k, W, H, guess, mark = 1 }: { s: Story; k: numbe
         </g>}
         {(near(2) > 0 || near(3) > 0) && <g opacity={Math.max(near(2), near(3))}>{s.flows.years.map((y, i) => (!small || i % 2 === 0) && <text key={y} x={(W / n) * (i + 0.5)} y={base + (small ? 20 : 28)}>{small ? y % 100 : fy(y)}</text>)}</g>}
         {near(2) > 0 && <text opacity={near(2)} x={W} y={at(last).y - 14} textAnchor="end" fill="var(--cover-ink)" fontSize={small ? 14 : 19}>₹{fmt.num(s.flows.vals[last])} cr</text>}
-        {near(3) > 0 && <g opacity={near(3)}><text x={W} y={frames[3][hist + last].y - 16} textAnchor="end" stroke="var(--cover)" strokeWidth="10" paintOrder="stroke" strokeLinejoin="round" fill="var(--cover-ink)" fontSize={small ? 14 : 19}>₹{fmt.num(s.flows.pv[last])} cr today</text></g>}
+        {near(3) > 0 && <g opacity={near(3)}>{[true, false].map((back) => <text key={String(back)} x={W} y={frames[3][hist + last].y - 16} textAnchor="end" {...(back ? { stroke: 'var(--cover)', strokeWidth: 10, strokeLinejoin: 'round' as const } : {})} fill="var(--cover-ink)" fontSize={small ? 14 : 19}>₹{fmt.num(s.flows.pv[last])} cr today</text>)}</g>}
         {near(4) > 0 && <g opacity={near(4)} textAnchor="start">{parts.map(([lab, x0, x1, v], i) => small ? (
           <g key={lab}><text x="0" y={mid + bh + 34 + i * 26} fill="var(--cover-ink)" fontSize="14">₹{fmt.num(v)} cr</text><text x="110" y={mid + bh + 34 + i * 26}>{lab}</text></g>
         ) : (
@@ -97,7 +97,7 @@ export function StoryStage({ s, k, W, H, guess, mark = 1 }: { s: Story; k: numbe
           <text x={Math.max(X(s.value), small ? 62 : 150)} y={mid - 14} fontSize={F} fill="var(--cover-ink-2)">our value</text>
           <text x={X(s.price)} y={mid - (small ? 32 : 46)} fontFamily="var(--serif)" fontSize={small ? 34 : 84}>{fmt.price(s.price)}</text>
           <text x={X(s.price)} y={mid - 14} fontSize={F} fill="var(--cover-ink-2)">the price</text>
-          {guess != null && <g><path d={`M${X(guess)} ${mid - 6}v${bh + 34}`} stroke="var(--cover-ink)" strokeWidth="4" /><text x={clamp(X(guess), 90, W)} y={mid + bh + (small ? 48 : 54)} fontSize={small ? 14 : 17}>you said {fmt.inr(guess)}</text></g>}
+          {guess != null && <g><path d={`M${X(guess)} ${mid - 6}v${bh + 34}`} stroke="var(--yours)" strokeWidth="4" /><text fill="var(--yours)" x={clamp(X(guess), 90, W)} y={mid + bh + (small ? 48 : 54)} fontSize={small ? 14 : 17}>you said {fmt.inr(guess)}</text></g>}
         </g>
       </g>}
     </svg>

@@ -96,7 +96,7 @@
   "Market data: Yahoo Finance (NSE daily closes to 22 Dec 2026); shareholding (Sep 2026) from INDmoney; betas from Trendlyne and INDmoney.",
   "Cost of capital: 10-year G-sec yield (Trading Economics, 22 Dec 2026); India default spread and equity risk premium (Damodaran, January 2026).",
   "Industry context: Outlook Business, 'How Birla Opus broke into India's paints industry' (Dec 2025), citing industry and analyst estimates; company presentation data on distribution and capacity as reported by Multibagg (Nov 2026).",
-  "Model: CompThesis three-statement model and valuation workbook for Asian Paints (v0.4), independently audited twice."
+  "Model: CompThesis three-statement model and valuation workbook for Asian Paints, reviewed twice by a separate AI reviewer (an internal check, not a third-party audit)."
  ],
  "disclaimer": "This report was prepared with CompThesis for educational and informational purposes only. It is not investment advice or a recommendation to buy, sell or hold any security, and the author is not a SEBI-registered investment adviser or research analyst. Figures come from public filings and sources believed to be reliable, but their accuracy and completeness are not guaranteed. Forecasts and valuations depend on assumptions that may prove wrong. Readers should do their own research and consult a registered adviser before making investment decisions.",
  "short_name": "Asian Paints",
@@ -165,5 +165,5 @@
  "industry_source": "Industry size, per-capita consumption, market shares and Birla Opus figures are industry and analyst estimates reported by Outlook Business (Dec 2025); they are not company disclosures.",
  "shareholding_provider": "INDmoney",
  "mix_source": "Source: FY2025-26 annual report, Management Discussion and Analysis.",
- "audit_note": "The model was audited independently twice."
+ "audit_note": "The model was reviewed twice by a separate AI reviewer (an internal check, not a third-party audit)."
 }
