@@ -15,9 +15,9 @@ from typing import Dict
 from jinja2 import Environment
 
 from . import report_charts as ch
-from .bank import implied_long_run_roe, load_bank, sensitivity, value_bank
+from .bank import implied_cost_of_equity, implied_long_run_roe, load_bank, sensitivity, value_bank
 from .bank_peers import load_peers, metrics
-from .report import CSS, to_pdf
+from .report import CSS, cover_png, to_pdf
 
 
 def _p(x, d=1):
@@ -81,15 +81,8 @@ class BankReportData:
             "sens_min": _inr(min(min(x) for x in sg)), "sens_max": _inr(max(max(x) for x in sg)),
             "holdco": _p(vi.holdco_discount, 0),
         }
-        lo, hi = vi.terminal_growth - r.ke + 0.002, 0.0
-        fk = lambda x: value_bank(self.h, self.d, vi, ke_delta=x).value_per_share - r.price
-        if fk(lo) > 0 > fk(hi):
-            for _ in range(60):
-                m = (lo + hi) / 2
-                lo, hi = (m, hi) if fk(m) > 0 else (lo, m)
-            f["implied_ke"] = _p(r.ke + (lo + hi) / 2, 1)
-        else:
-            f["implied_ke"] = "n/a"
+        ike = implied_cost_of_equity(self.h, self.d, vi)
+        f["implied_ke"] = _p(ike, 1) if ike is not None else "n/a"
         bv, pats, divs = r.bv0, r.rows["pat"], r.rows["dividends"]
         for t in range(len(pats) - 1):
             bv = bv + pats[t] - divs[t]
@@ -447,4 +440,5 @@ def build(project_path: str, out_dir: str) -> Dict[str, str]:
         pp = hp[:-5] + ".pdf"
         to_pdf(h, pp, foot)
         paths[kind] = pp
+    cover_png(paths["full"])
     return paths

@@ -1,8 +1,16 @@
 export type CompanyListItem = {
   id: string; name?: string; ticker?: string; price?: number; value_per_share?: number
   upside?: number; rating?: string; weighted?: number | null; error?: string; engine?: string
-  method?: string; price_date?: string | null
+  method?: string; price_date?: string | null; low?: number; high?: number
+  short_name?: string | null; subtitle?: string | null; sector?: string | null; cover?: string | null; report?: string | null
 }
+
+export type Features = { extract: boolean; local_ai: boolean }
+
+export type Content = { headline?: string; subtitle?: string; sector?: string; short_name?: string; thesis?: { title: string; text: string }[]
+  risks_upside?: string[]; risks_downside?: string[]; error?: string }
+
+export type Prices = { date: string; close: number; index: number | null }[]
 
 export type Valuation = {
   value_per_share: number; value_per_share_fye: number; price: number; upside: number; rating: string
@@ -28,13 +36,28 @@ export type Company = {
     growth: Record<string, number[]> }
   checks: { validation: string[]; tieout_failures: string[] }
   market: { meta?: { fifty_two_week_high?: number; fifty_two_week_low?: number; source?: string; shareholding?: Record<string, number | string> };
-    prices?: { date: string; close: number; index: number | null }[] }
-  content: { headline?: string; subtitle?: string; sector?: string; thesis?: { title: string; text: string }[]
-    risks_upside?: string[]; risks_downside?: string[]; error?: string }
+    prices?: Prices }
+  content: Content
   files: Record<string, string | null>
 }
 
 export type Overrides = { growth_delta: number; cogs_delta: number; wacc_delta: number; terminal_growth: number; ronic: number; fade_years: number }
+
+export type Bank = {
+  id: string; name: string; ticker: string; hist_years: number[]; years: number[]
+  history: Record<string, (number | null)[]>; forecast: Record<string, number[]>
+  drivers: Record<string, number[]>; driver_notes: Record<string, string>
+  valuation: { value_per_share: number; value_per_share_fye: number; price: number; upside: number; rating: string; ke: number
+    terminal_growth: number; long_run_roe: number; beta: number; risk_free_rate: number; bv0: number; pv_ri: number; pv_terminal_premium: number
+    bank_equity_value: number; subsidiaries_value: number; holdco_discount: number; equity_value: number
+    subsidiaries: { name: string; stake: number; value: number; basis: string; attributable: number; after_discount: number }[]
+    pb_at_price: number; justified_pb: number; implied_long_run_roe: number | null; implied_ke: number | null; warnings: string[] }
+  sensitivity: { ke: number[]; roe_lr: number[]; grid: number[][] }
+  market: { meta?: { fifty_two_week_high?: number; fifty_two_week_low?: number }; prices?: Prices }
+  files: Record<string, string | null>; content: Content
+  peers?: { subject: string; basis: string; median: Record<string, number>; implied: { pb: { mid: number }; pe: { mid: number } }
+    rows: { ticker: string; name: string; mcap: number; pb: number; pe: number; roe: number; gnpa: number; beta: number; ke_capm: number; ke_implied: number }[] } | null
+}
 
 export type BankOverrides = { ke_delta: number; long_run_roe: number; terminal_growth: number; growth_delta: number; nim_delta: number; credit_cost_delta: number }
 export type BankWhatIf = { value_per_share: number; upside: number; rating: string; ke: number; justified_pb: number; roe_last: number; pat_last: number; warnings: string[] }
@@ -64,6 +87,8 @@ export const api = {
   flags: (id: string, ai = false) => fetch(`/api/companies/${id}/flags?ai=${ai}`).then(j<Flags>),
   companies: () => fetch('/api/companies').then(j<CompanyListItem[]>),
   company: (id: string) => fetch(`/api/companies/${id}`).then(j<Company>),
+  bank: (id: string) => fetch(`/api/companies/${id}`).then(j<Bank>),
+  features: () => fetch('/api/health').then(j<{ features: Features }>).then((h) => h.features),
   revalue: (id: string, o: Overrides, signal?: AbortSignal) =>
     fetch(`/api/companies/${id}/revalue`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o), signal })
       .then(j<{ valuation: Valuation; revenue: number[]; ebitda_margin: number[] }>),
@@ -76,11 +101,15 @@ export const api = {
   },
 }
 
+const minus = (t: string) => t.replace('-', '\u2212')
+
 export const fmt = {
-  pct: (x: number | null | undefined, d = 1) => (x == null || Number.isNaN(x) ? '–' : `${(x * 100).toFixed(d)}%`),
-  pp: (x: number, d = 1) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(d)}pp`,
-  inr: (x: number | null | undefined, d = 0) => (x == null ? '–' : `₹${x.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d })}`),
+  pct: (x: number | null | undefined, d = 1) => (x == null || Number.isNaN(x) ? '–' : minus(`${(x * 100).toFixed(d)}%`)),
+  pp: (x: number, d = 1) => (Math.abs(x) < 1e-9 ? 'as modelled' : `${x > 0 ? '+' : '\u2212'}${Math.abs(x * 100).toFixed(d)} pts`),
+  inr: (x: number | null | undefined, d = 0) => (x == null ? '–' : minus(`₹${x.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d })}`)),
+  /** Prices keep their paise when they have any. */
+  price: (x: number | null | undefined) => (x == null ? '–' : `₹${x.toLocaleString('en-IN', Number.isInteger(x) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`),
+  num: (x: number | null | undefined, d = 0) => (x == null ? '–' : minus(x.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }))),
   date: (s: string) => new Date(`${s}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
-  num: (x: number | null | undefined, d = 0) => (x == null ? '–' : x.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d })),
-  mult: (x: number | null | undefined) => (x == null ? '–' : `${x.toFixed(1)}x`),
+  rating: (r: string) => r.charAt(0) + r.slice(1).toLowerCase(),
 }

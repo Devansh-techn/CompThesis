@@ -265,3 +265,16 @@ def implied_long_run_roe(hist, d, vi, lo=0.05, hi=0.60) -> Optional[float]:
         else:
             lo = m
     return (lo + hi) / 2
+
+
+def implied_cost_of_equity(hist, d, vi) -> Optional[float]:
+    """Cost of equity at which the model value equals the current price, holding everything else."""
+    ke = value_bank(hist, d, vi).ke
+    f = lambda x: value_bank(hist, d, vi, ke_delta=x).value_per_share - vi.price
+    lo, hi = vi.terminal_growth - ke + 0.002, 0.10
+    if f(lo) < 0 or f(hi) > 0:
+        return None
+    for _ in range(80):
+        m = (lo + hi) / 2
+        lo, hi = (m, hi) if f(m) > 0 else (lo, m)
+    return ke + (lo + hi) / 2

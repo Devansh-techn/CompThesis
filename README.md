@@ -3,7 +3,7 @@
 Equity research for Indian listed companies: annual reports in, an auditable financial model and valuation out, with
 a formula-driven Excel workbook, a PDF research report and a web app on top.
 
-![HDFC Bank page in the web app](docs/screenshot.png)
+![Asian Paints page in the web app](docs/screenshot.png)
 
 | Company | Method | Price (22 Dec 2026) | Fair value | Rating |
 |---|---|---|---|---|
@@ -60,15 +60,17 @@ uvicorn api.app:app --port 8000          # serves the API and the built dashboar
 cd web && npm install && npm run dev      # http://localhost:5173
 ```
 
-* **Companies:** every project in `data/` with its price, fair value, upside, rating and method, and how the values are worked out.
-* **Company page:** rating and valuation, KPIs (WACC, terminal growth, EV, what the price implies), a **what-if panel**
-  (revenue growth, COGS, WACC, terminal growth, return on new capital, fade years) recalculated live by the same engine
-  as the Excel model, value-vs-price chart and scenarios, revenue, margin and 12-month price charts, thesis, EV-to-equity
-  bridge, WACC × g sensitivity, model checks, a 10-year financial summary and downloads (Excel, report, one-pager).
-* **Extract from PDF:** upload a statements PDF or full annual report; see every extracted line with its page and
+* **Home:** every company's value as a share of its price on one scale, with rating, method and the report covers.
+* **Company page:** a ruler showing our value (solid) and what the price asks beyond it (hatched), then a **what-if panel**
+  that moves the ruler using the same engine as the Excel model, the thesis, what the price would need to be fair, how the
+  value adds up, sensitivity, scenarios, reported and forecast financials, checks, risks and unusual movements.
+* **Read a filing:** upload a statements PDF or full annual report; see every extracted line with its page and
   label, and the 13 internal checks.
 
-API: `GET /api/companies`, `GET /api/companies/{id}`, `POST /api/companies/{id}/revalue` (banks: `/revalue-bank`), `GET /api/companies/{id}/files/{model|report|onepager}`,
+Design: every colour is in `web/src/theme.css`; charts are hand-drawn SVG (`web/src/charts.tsx`, `web/src/rule.tsx`); fonts
+(Tiro Devanagari Hindi, Anek Latin) are bundled, so the page loads nothing from other sites.
+
+API: `GET /api/companies`, `GET /api/companies/{id}`, `POST /api/companies/{id}/revalue` (banks: `/revalue-bank`), `GET /api/companies/{id}/files/{model|report|onepager|cover}`,
 `POST /api/extract`. Nothing the what-if panel does is saved.
 
 ### Hosting

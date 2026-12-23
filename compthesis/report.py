@@ -13,7 +13,7 @@ import datetime as dt
 import json
 import os
 import re
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from jinja2 import Environment
 
@@ -608,6 +608,18 @@ def to_pdf(html: str, pdf_path: str, footer_left: str) -> None:
         b.close()
 
 
+def cover_png(pdf_path: str, width: int = 840) -> Optional[str]:
+    """First page of the report as an image (shown on the web app's home page). Needs poppler; skipped without it."""
+    import shutil
+    import subprocess
+    if shutil.which("pdftoppm") is None:
+        return None
+    stem = pdf_path.replace("_Research_Report.pdf", "_Cover")
+    subprocess.run(["pdftoppm", "-png", "-singlefile", "-f", "1", "-l", "1", "-scale-to-x", str(width), "-scale-to-y", "-1",
+                    pdf_path, stem], check=True)
+    return stem + ".png"
+
+
 def build(project_path: str, out_dir: str) -> Dict[str, str]:
     d = ReportData(project_path)
     html = render_html(d)
@@ -621,4 +633,5 @@ def build(project_path: str, out_dir: str) -> Dict[str, str]:
         pp = hp[:-5] + ".pdf"
         to_pdf(h, pp, foot)
         paths[kind] = pp
+    cover_png(paths["full"])
     return paths

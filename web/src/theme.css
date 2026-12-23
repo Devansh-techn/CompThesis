@@ -1,0 +1,31 @@
+/* Every colour in the app lives here. Changing the theme means changing this file only. */
+:root {
+  /* cover: the band at the top of each page, like the cloth on a bound report */
+  --cover: #1f2328;
+  --cover-ink: #f5f6f7;
+  --cover-ink-2: #b9bfc6;
+  --cover-line: rgba(245, 246, 247, 0.18);
+  --cover-neg: #f0a59c;
+  --cover-pos: #9ad1b0;
+  --cover-hold: #e6c983;
+
+  /* pages */
+  --ground: #ffffff;
+  --ground-2: #f4f5f6;
+  --ink: #171a1e;
+  --ink-2: #4a5159;
+  --ink-3: #69717a;
+  --line: rgba(23, 26, 30, 0.13);
+  --line-strong: rgba(23, 26, 30, 0.42);
+
+  /* data */
+  --data: #171a1e;          /* our value, reported figures, the subject company */
+  --data-2: #9aa1a9;        /* comparison series */
+  --accent: #171a1e;        /* what the reader changes: sliders and what-if lines */
+  --neg: #a4322a;
+  --pos: #22683f;
+  --hold: #7a5a10;
+  --heat-neg: 164, 50, 42;  /* sensitivity shading, as r, g, b */
+  --heat-pos: 34, 104, 63;
+  --focus: #171a1e;
+}

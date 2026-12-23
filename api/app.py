@@ -80,20 +80,40 @@ def _engine_kind(cid: str) -> str:
     return raw.get("company", {}).get("engine", "fcff")
 
 
+def _content(c: Dict, fill) -> Dict:
+    """Report narrative with its {{placeholders}} filled from the model run."""
+    return {"headline": fill(c.get("headline", "")), "subtitle": c.get("subtitle"), "sector": c.get("sector"),
+            "short_name": c.get("short_name"),
+            "thesis": [{"title": t["title"], "text": fill(t["text"])} for t in c.get("thesis", [])],
+            "risks_upside": [fill(x) for x in c.get("risks_upside", [])],
+            "risks_downside": [fill(x) for x in c.get("risks_downside", [])]}
+
+
 @lru_cache(maxsize=16)
 def _bank(cid: str, mtime: float):
-    from compthesis.bank import implied_long_run_roe, load_bank, sensitivity, value_bank
-    raw, h, d, vi = load_bank(os.path.join(_dir(cid), "project.json"))
+    from compthesis.bank import (implied_cost_of_equity, implied_long_run_roe, load_bank, sensitivity,
+                                 value_bank)
+    path = os.path.join(_dir(cid), "project.json")
+    raw, h, d, vi = load_bank(path)
     r = value_bank(h, d, vi)
-    return raw, h, d, vi, r, sensitivity(h, d, vi), implied_long_run_roe(h, d, vi)
+    content = {}
+    if os.path.exists(os.path.join(_dir(cid), "report_content.json")):
+        from compthesis.bank_report import BankReportData
+        try:
+            rd = BankReportData(path)
+            content = _content(rd.content, rd.fill)
+        except Exception as e:
+            content = {"error": str(e)}
+    return (raw, h, d, vi, r, sensitivity(h, d, vi), implied_long_run_roe(h, d, vi), implied_cost_of_equity(h, d, vi), content)
 
 
 def _bank_stamp(cid: str) -> float:
-    return max(os.path.getmtime(os.path.join(_dir(cid), f)) for f in ("project.json", "reported.json"))
+    base = _dir(cid)
+    return max(os.path.getmtime(os.path.join(base, f)) for f in os.listdir(base) if f.endswith(".json"))
 
 
 def _bank_payload(cid: str) -> Dict:
-    raw, h, d, vi, r, sens, imp = _bank(cid, _bank_stamp(cid))
+    raw, h, d, vi, r, sens, imp, imp_ke, content = _bank(cid, _bank_stamp(cid))
     der = h.derived()
     return {"id": cid, "engine": "bank", "name": raw["company"]["name"], "ticker": raw["company"]["ticker"],
             "hist_years": h.years, "years": r.years,
@@ -108,9 +128,11 @@ def _bank_payload(cid: str) -> Dict:
                           "bank_equity_value": _r(r.bank_equity_value, 1), "subsidiaries_value": _r(r.subsidiaries_value, 1),
                           "subsidiaries": r.subsidiaries_detail, "holdco_discount": vi.holdco_discount,
                           "equity_value": _r(r.equity_value, 1), "pb_at_price": _r(r.pb_implied_by_price, 3),
-                          "justified_pb": _r(r.justified_pb_lr, 3), "implied_long_run_roe": _r(imp), "warnings": r.warnings},
+                          "justified_pb": _r(r.justified_pb_lr, 3), "implied_long_run_roe": _r(imp), "implied_ke": _r(imp_ke),
+                          "warnings": r.warnings},
             "sensitivity": {"ke": sens["ke"], "roe_lr": sens["roe_lr"], "grid": [[_r(x, 1) for x in row] for row in sens["grid"]]},
-            "market": _market(_dir(cid)), "files": _files(cid, raw["company"]["ticker"]), "peers": _bank_peers(cid, vi)}
+            "market": _market(_dir(cid)), "files": _files(cid, raw["company"]["ticker"]), "peers": _bank_peers(cid, vi),
+            "content": content}
 
 
 def _bank_peers(cid: str, vi) -> Optional[Dict]:
@@ -167,13 +189,15 @@ def companies() -> List[Dict]:
                 v = b["valuation"]
                 out.append({"id": cid, "name": b["name"], "ticker": b["ticker"], "price": v["price"], "engine": "bank",
                             "method": "Residual income", "price_date": _price_date(cid, v["price"]),
-                            "value_per_share": v["value_per_share"], "upside": v["upside"], "rating": v["rating"], "weighted": None})
+                            "value_per_share": v["value_per_share"], "upside": v["upside"], "rating": v["rating"], "weighted": None,
+                            "low": b["sensitivity"]["grid"][2][4], "high": b["sensitivity"]["grid"][2][0], **_card(cid, b["files"])})
                 continue
             p, fin, res, scen, weighted = _run(cid)
             out.append({"id": cid, "name": p.company, "ticker": p.ticker, "price": res.price,
                         "method": "Three-stage DCF", "price_date": _price_date(cid, res.price),
                         "value_per_share": _r(res.value_per_share, 2), "upside": _r(res.upside), "rating": res.rating,
-                        "weighted": _r(weighted, 2)})
+                        "weighted": _r(weighted, 2), "low": _r(min(o.dcf.value_per_share for o in scen), 2),
+                        "high": _r(max(o.dcf.value_per_share for o in scen), 2), **_card(cid, _files(cid, p))})
         except Exception as e:  # a broken project must not hide the others
             out.append({"id": cid, "error": str(e)})
     return out
@@ -209,10 +233,7 @@ def company(cid: str) -> Dict:
         from compthesis.report import ReportData
         try:
             rd = ReportData(os.path.join(base, "project.json"))
-            content = {"headline": rd.fill(c.get("headline", "")), "subtitle": c.get("subtitle"), "sector": c.get("sector"),
-                       "thesis": [{"title": t["title"], "text": rd.fill(t["text"])} for t in c.get("thesis", [])],
-                       "risks_upside": [rd.fill(x) for x in c.get("risks_upside", [])],
-                       "risks_downside": [rd.fill(x) for x in c.get("risks_downside", [])]}
+            content = _content(c, rd.fill)
         except Exception as e:
             content = {"error": str(e)}
     return {
@@ -259,11 +280,20 @@ def _price_date(cid: str, price: float) -> Optional[str]:
     return prices[-1]["date"] if prices and abs(prices[-1]["close"] - price) < 0.06 else None
 
 
+def _card(cid: str, files: Dict) -> Dict:
+    """Names and links the coverage page needs."""
+    c, path = {}, os.path.join(_dir(cid), "report_content.json")
+    if os.path.exists(path):
+        c = json.load(open(path, encoding="utf-8"))
+    return {"short_name": c.get("short_name"), "subtitle": c.get("subtitle"), "sector": c.get("sector"),
+            "cover": files.get("cover"), "report": files.get("report")}
+
+
 def _files(cid: str, p) -> Dict[str, Optional[str]]:
     stem = ((p if isinstance(p, str) else p.ticker) or cid).replace(" ", "_")
     out = {}
     for kind, name in (("model", f"{stem}_CompThesis_model.xlsx"), ("report", f"{stem}_Research_Report.pdf"),
-                       ("onepager", f"{stem}_One_Pager.pdf")):
+                       ("onepager", f"{stem}_One_Pager.pdf"), ("cover", f"{stem}_Cover.png")):
         path = next((os.path.join(d, name) for d in (_dir(cid), OUT) if os.path.exists(os.path.join(d, name))), None)
         out[kind] = f"/api/companies/{cid}/files/{kind}" if path else None
     return out
@@ -275,12 +305,15 @@ def download(cid: str, kind: str):
         stem = json.load(open(os.path.join(_dir(cid), "project.json"), encoding="utf-8"))["company"]["ticker"]
     else:
         stem = (_run(cid)[0].ticker or cid).replace(" ", "_")
-    names = {"model": f"{stem}_CompThesis_model.xlsx", "report": f"{stem}_Research_Report.pdf", "onepager": f"{stem}_One_Pager.pdf"}
+    names = {"model": f"{stem}_CompThesis_model.xlsx", "report": f"{stem}_Research_Report.pdf", "onepager": f"{stem}_One_Pager.pdf",
+             "cover": f"{stem}_Cover.png"}
     if kind not in names:
         raise HTTPException(404, "Unknown file")
     for d in (_dir(cid), OUT):
         path = os.path.join(d, names[kind])
         if os.path.exists(path):
+            if kind == "cover":
+                return FileResponse(path, headers={"Cache-Control": "public, max-age=3600"})
             return FileResponse(path, filename=names[kind])
     raise HTTPException(404, "File not generated yet; run the CLI first")
 
