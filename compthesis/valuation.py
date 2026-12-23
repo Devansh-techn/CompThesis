@@ -55,7 +55,7 @@ def wacc(vi: ValuationInputs, total_debt: float, tax_rate: float) -> Tuple[float
 def terminal_value(fcff_n: float, nopat_n: float, w: float, g: float, ronic: Optional[float]) -> float:
     """Gordon on final FCFF, or (if ronic) value-driver: NOPAT_N*(1+g)*(1-g/RONIC)/(WACC-g)."""
     if w <= g:
-        raise ValueError(f"WACC ({w:.4f}) must exceed terminal growth ({g:.4f})")
+        raise ValueError(f"The cost of capital ({w:.2%}) must exceed growth for ever ({g:.2%})")
     if ronic:
         return nopat_n * (1 + g) * (1 - g / ronic) / (w - g)
     return fcff_n * (1 + g) / (w - g)
@@ -65,7 +65,7 @@ def dcf_core(fcff: List[float], w: float, g: float, mid_year: bool, nopat_n: Opt
              ronic: Optional[float] = None) -> Tuple[List[float], float, float]:
     """Return (pv of each FCFF, terminal value, pv of terminal value)."""
     if w <= g:
-        raise ValueError(f"WACC ({w:.4f}) must exceed terminal growth ({g:.4f})")
+        raise ValueError(f"The cost of capital ({w:.2%}) must exceed growth for ever ({g:.2%})")
     n = len(fcff)
     shift = 0.5 if mid_year else 0.0
     pv = [f / (1 + w) ** (k + 1 - shift) for k, f in enumerate(fcff)]
@@ -221,7 +221,7 @@ def run_dcf(fin: Financials, vi: ValuationInputs, wacc_delta: float = 0.0, tg_de
 
     e = enterprise(w, g)
     if e is None:
-        raise ValueError(f"WACC ({w:.4f}) must exceed terminal growth ({g:.4f})")
+        raise ValueError(f"The cost of capital ({w:.2%}) must exceed growth for ever ({g:.2%})")
     pv, stage2, tv, pv_tv = e
     pv_stage2 = sum(stage2["pv"]) if stage2 else 0.0
     ev = sum(pv) + pv_stage2 + pv_tv

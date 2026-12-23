@@ -15,28 +15,89 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 client = TestClient(app)
 
 
+def _get(cid):
+    return client.get(f"/api/companies/{cid}").json()
+
+
+def _case(cid, **body):
+    return client.post(f"/api/companies/{cid}/case", json=body)
+
+
 def test_companies_and_detail_match_engine():
     r = client.get("/api/companies").json()
-    ids = {c["id"] for c in r}
-    assert {"asian_paints", "pidilite"} <= ids
+    assert {"asian_paints", "pidilite", "hdfc_bank"} <= {c["id"] for c in r} and not any("error" in c for c in r)
     p = load_project(os.path.join(ROOT, "data", "pidilite", "project.json"))
     v = run_dcf(forecast(p.hist, p.drivers), p.valuation).value_per_share
-    d = client.get("/api/companies/pidilite").json()
-    assert abs(d["valuation"]["value_per_share"] - v) < 0.01
-    assert d["checks"]["tieout_failures"] == []
-    assert len(d["years"]) == 10 and d["n_hist"] == 5
+    d = _get("pidilite")
+    assert abs(d["result"]["value"] - v) < 0.01 and len(d["years"]) == 10 and d["n_hist"] == 5
+    assert all(c["ok"] for c in d["checks"] if c["group"] != "Inside the valuation")
 
 
-def test_revalue_zero_overrides_equals_base_and_moves_with_wacc():
-    base = client.get("/api/companies/asian_paints").json()["valuation"]["value_per_share"]
-    same = client.post("/api/companies/asian_paints/revalue", json={}).json()["valuation"]["value_per_share"]
-    assert abs(same - base) < 0.01
-    lower = client.post("/api/companies/asian_paints/revalue", json={"wacc_delta": 0.01}).json()["valuation"]["value_per_share"]
-    assert lower < base
+@pytest.mark.parametrize("cid", ["asian_paints", "pidilite", "hdfc_bank"])
+def test_empty_case_is_the_published_model(cid):
+    a, b = _get(cid), _case(cid).json()
+    assert a["result"] == b["result"] and a["statements"] == b["statements"] and a["schedule"] == b["schedule"]
+    assert all(x["vals"] == x["model"] for g in a["drivers"] for x in g["rows"]) and all(x["val"] == x["model"] for x in a["inputs"])
 
 
-def test_revalue_rejects_out_of_range():
-    assert client.post("/api/companies/asian_paints/revalue", json={"wacc_delta": 0.5}).status_code == 422
+@pytest.mark.parametrize("cid", ["asian_paints", "pidilite", "hdfc_bank"])
+def test_every_part_is_internally_consistent(cid):
+    d = _get(cid)
+    res = d["result"]
+    bridge = d["bridge"]
+    parts = [x["v"] for x in bridge if not x["total"]]
+    assert sum(parts) == pytest.approx(bridge[-1]["v"], abs=1.5)
+    worth = [r for t in d["schedule"] for r in t["rows"] if r["label"] == "Worth today"]
+    assert sum(worth[0]["vals"]) == pytest.approx(next(x["v"] for x in bridge if x["label"].startswith(("Cash flows", "Residual income"))), abs=1)
+    assert d["terminal"][-1]["v"] == pytest.approx(next(x["v"] for x in bridge if x["label"] == "Everything after"), abs=1)
+    g = d["grids"][0]["grid"]
+    assert g[2][2] == pytest.approx(res["value"], abs=0.02)
+    checks = [r for t in d["statements"] for r in t["rows"] if r.get("s") == "check"]
+    assert checks and all(abs(v or 0) < 0.5 for r in checks for v in r["vals"])
+    # figures quoted in the chain are the model's own
+    assert any(f"{res['value']:,.0f}" in x["out"] for x in d["chain"])
+
+
+def test_needs_reproduce_the_price():
+    d = _get("asian_paints")
+    need = {x["what"]: x["v"] for x in d["needs"]}
+    wacc = d["coc"][-1]["v"]
+    v = _case("asian_paints", levers={"wacc_delta": need["cost of capital"] - wacc}).json()["result"]["value"]
+    assert v == pytest.approx(d["result"]["price"], rel=0.02)      # associates are held fixed in the solver
+    b = _get("hdfc_bank")
+    need = {x["what"]: x["v"] for x in b["needs"]}
+    assert _case("hdfc_bank", inputs={"long_run_roe": need["return on equity, long run"]}).json()["result"]["value"] == pytest.approx(b["result"]["price"], abs=0.5)
+    ke = b["coc"][-1]["v"]
+    assert _case("hdfc_bank", levers={"ke_delta": need["cost of equity"] - ke}).json()["result"]["value"] == pytest.approx(b["result"]["price"], abs=0.5)
+
+
+def test_a_changed_driver_moves_every_model_and_still_balances():
+    a = _get("asian_paints")
+    vol = next(x for g in a["drivers"] for x in g["rows"] if x["key"] == "seg|0|volume")
+    b = _case("asian_paints", drivers={"seg|0|volume": [x + 0.05 for x in vol["vals"]], "receivable_days": [60] * 5}, inputs={"beta": 1.0}).json()
+    rev = lambda d: d["statements"][0]["rows"][0]["vals"]
+    assert rev(b)[4] == rev(a)[4] and rev(b)[-1] > rev(a)[-1] * 1.15
+    assert b["coc"][-1]["v"] > a["coc"][-1]["v"]
+    assert all(abs(v or 0) < 0.01 for t in b["statements"] for r in t["rows"] if r.get("s") == "check" for v in r["vals"])
+    follows = next(x for g in b["drivers"] for x in g["rows"] if x["key"] == "revenue_growth")
+    assert follows["locked"] and follows["vals"][0] > follows["model"][0]
+    h = _case("hdfc_bank", drivers={"nim": [0.04] * 5}).json()
+    assert h["result"]["value"] > _get("hdfc_bank")["result"]["value"]
+    assert all(abs(v or 0) < 0.5 for t in h["statements"] for r in t["rows"] if r.get("s") == "check" for v in r["vals"])
+
+
+@pytest.mark.parametrize("cid,body", [
+    ("asian_paints", {"levers": {"wacc_delta": 0.5}}), ("asian_paints", {"levers": {"nope": 0.0}}), ("asian_paints", {"drivers": {"cogs_pct": [0.5]}}),
+    ("asian_paints", {"drivers": {"revenue_growth": [0.1] * 5}}), ("asian_paints", {"drivers": {"seg|9|volume": [0.1] * 5}}), ("asian_paints", {"inputs": {"beta": 99}}),
+    ("asian_paints", {"inputs": {"terminal_growth": 0.12}}), ("hdfc_bank", {"inputs": {"ronic": 0.2}}), ("hdfc_bank", {"levers": {"ke_delta": -0.08}}), ("hdfc_bank", {"drivers": {"nim": [2] * 5}})])
+def test_bad_cases_are_refused(cid, body):
+    r = _case(cid, **body)
+    assert r.status_code == 422 and isinstance(r.json()["detail"], str)
+
+
+def test_refusals_say_the_limit_in_the_units_the_reader_typed():
+    assert _case("asian_paints", drivers={"cogs_pct": [5] * 5}).json()["detail"] == "Cost of goods, share of revenue must be between 0% and 150%"
+    assert _case("hdfc_bank", inputs={"beta": 9}).json()["detail"] == "Beta must be between 0.1 and 3"
 
 
 def test_unknown_company_404():
@@ -54,40 +115,21 @@ def test_extract_endpoint():
     assert all(c["ok"] for c in j["checks"])
 
 
-def test_bank_company_served():
-    r = client.get("/api/companies").json()
-    hb = [c for c in r if c["id"] == "hdfc_bank"][0]
-    assert hb.get("engine") == "bank" and "error" not in hb
-    d = client.get("/api/companies/hdfc_bank").json()
-    assert d["engine"] == "bank" and d["valuation"]["rating"] in ("BUY", "HOLD", "SELL")
-    assert d["peers"] and len(d["peers"]["rows"]) == 4
-    for kind in ("model", "report", "onepager"):
-        assert d["files"][kind], kind
-        assert client.get(d["files"][kind]).status_code == 200
+def test_files_and_list():
+    for c in client.get("/api/companies").json():
+        d = _get(c["id"])
+        for kind in ("model", "report", "onepager", "cover"):
+            assert client.get(d["files"][kind]).status_code == 200, (c["id"], kind)
+        assert c["price_date"] == "2026-12-22" and len(c["chain"]) == 10 and c["low"] < c["value"] < c["high"]
+    assert client.get("/api/companies/pidilite/files/nope").status_code == 404
 
 
-def test_bank_whatif():
-    url = "/api/companies/hdfc_bank/revalue-bank"
-    base = client.get("/api/companies/hdfc_bank").json()["valuation"]
-    assert client.post(url, json={}).json()["value_per_share"] == pytest.approx(base["value_per_share"], abs=0.01)
-    v = lambda **o: client.post(url, json=o).json()["value_per_share"]
-    b = base["value_per_share"]
-    assert v(ke_delta=-0.01) > b > v(ke_delta=0.01)
-    assert v(long_run_roe=0.18) > b and v(nim_delta=0.002) > b > v(credit_cost_delta=0.002)
-    # the implied ROE shown on the page must reproduce the price
-    assert v(long_run_roe=base["implied_long_run_roe"]) == pytest.approx(base["price"], abs=0.5)
-    # same grid as the sensitivity table
-    sens = client.get("/api/companies/hdfc_bank").json()["sensitivity"]
-    assert v(ke_delta=-0.01, long_run_roe=sens["roe_lr"][4]) == pytest.approx(sens["grid"][4][0], abs=0.1)
-    assert client.post(url, json={"ke_delta": 0.5}).status_code == 422
-    assert client.post("/api/companies/pidilite/revalue-bank", json={}).status_code == 400
-    assert client.post("/api/companies/hdfc_bank/revalue", json={}).status_code == 400
-
-
-def test_company_list_method_and_price_date():
-    rows = {c["id"]: c for c in client.get("/api/companies").json()}
-    assert rows["hdfc_bank"]["method"] == "Residual income" and rows["pidilite"]["method"] == "Three-stage DCF"
-    assert all(c["price_date"] == "2026-12-22" for c in rows.values())
+def test_reported_lines_carry_page_and_destination():
+    d = _get("asian_paints")
+    bs = d["reported"][0]
+    assert bs["title"] == "Balance sheet" and "pp. 460-461" in bs["sources"][-1]["text"] and bs["sources"][-1]["url"].startswith("https://")
+    ppe = bs["rows"][0]
+    assert ppe["label"] == "Property, plant and equipment" and "property, plant" in ppe["feeds"]
 
 
 def test_public_mode_switches_off_upload_and_local_ai(monkeypatch):
@@ -97,4 +139,4 @@ def test_public_mode_switches_off_upload_and_local_ai(monkeypatch):
     assert client.get("/api/health").json()["features"] == {"extract": False, "local_ai": False}
     r = client.post("/api/extract", files={"file": ("p.pdf", b"%PDF-1.4", "application/pdf")})
     assert r.status_code == 403
-    assert client.get("/api/companies/pidilite/flags?ai=true").json()["commentary"]["source"] == "rules"
+    assert client.get("/api/companies/pidilite/commentary").status_code == 403

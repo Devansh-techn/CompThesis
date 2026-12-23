@@ -101,23 +101,22 @@ export function ValueRule({ price, value, model, low, high, rangeLabel, wkLow, w
   )
 }
 
-export const COV_MAX = 1.06
-/** Coverage row: the same ruler with every price set to 100%, so companies compare. */
-export function CoverageRule({ price, value, low, high, name }: { price: number; value: number; low?: number; high?: number; name: string }) {
+/** Room to the right of the price mark, so a value a little above it still fits. */
+export const covMax = (rows: { value?: number; high?: number; price?: number }[]) => Math.max(1.06, ...rows.map((r) => (Math.max(r.value ?? 0, r.high ?? 0) / (r.price ?? 1)) * 1.02))
+/** The same ruler with every price set to 100%, so companies and cases compare. */
+export function CoverageRule({ price, value, low, high, name, max, ink = 'var(--data)', slim = false }: { price: number; value: number; low?: number; high?: number; name: string; max: number; ink?: string; slim?: boolean }) {
   const [ref, W] = useWidth<HTMLDivElement>()
   const id = useId()
-  const max = Math.max(COV_MAX, (value / price) * 1.05)
-  const x = (n: number) => (n / price / max) * W
-  const a = x(Math.min(value, price)), b = x(Math.max(value, price))
+  const v = useTween(value)
+  const x = (n: number) => (Math.min(n / price, max) / max) * W
+  const a = x(Math.max(0, Math.min(v, price))), b = x(Math.max(v, price)), h = slim ? 16 : 28
   return (
     <div ref={ref} className="cov-rule">
-      <svg className="rule" width={W} height="56" role="img" aria-label={`${name}: our value is ${fmt.pct(value / price, 0)} of the price`}>
-        <defs><Hatch id={id} color="var(--data)" gap={6} weight={0.5} /></defs>
+      <svg className="rule" width={W} height={slim ? 20 : low == null ? 36 : 56} role="img" aria-label={`${name}: value is ${fmt.pct(value / price, 0)} of the price`}>
+        <defs><Hatch id={id} color={ink} gap={6} weight={0.5} /></defs>
         {W > 0 && <>
-          <g className="draw">
-            <rect x="0" y="4" width={a} height="28" fill="var(--data)" />
-            <rect x={a} y="4.5" width={b - a} height="27" fill={`url(#${id})`} stroke="var(--data)" strokeWidth="1" />
-          </g>
+          <rect x="0" y={slim ? 2 : 4} width={a} height={h} fill={ink} />
+          <rect x={a} y={(slim ? 2 : 4) + 0.5} width={Math.max(b - a, 0)} height={h - 1} fill={`url(#${id})`} stroke={ink} strokeWidth="1" />
           {low != null && high != null && <path d={`M${x(low)} 40v8M${x(high)} 40v8M${x(low)} 44H${x(high)}`} stroke="var(--ink-3)" strokeWidth="1.5" fill="none" />}
         </>}
       </svg>

@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { fmt } from './api'
-import { Download } from './icons'
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { fmt, type Check as CheckT, type Driver, type Grid2, type Heat as HeatT, type Input, type Lever, type Line, type Link } from './api'
+import { Check, Download, Flag } from './icons'
+
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Width of an element, kept up to date, for charts drawn at real pixel size. */
 export function useWidth<T extends HTMLElement>() {
@@ -21,11 +23,10 @@ export function useTween(target: number, ms = 220) {
   const [v, setV] = useState(target)
   const from = useRef(target)
   useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { from.current = target; setV(target); return }
     const a = from.current, t0 = performance.now()
     let id = 0
     const step = (t: number) => {
-      const p = Math.min((t - t0) / ms, 1), x = a + (target - a) * (1 - (1 - p) ** 3)
+      const p = still() ? 1 : Math.min(Math.max(t - t0, 0) / ms, 1), x = a + (target - a) * (1 - (1 - p) ** 3)
       from.current = x; setV(x)
       if (p < 1) id = requestAnimationFrame(step)
     }
@@ -44,69 +45,141 @@ export function Section({ id, title, note, aside, children }: { id: string; titl
   )
 }
 
-type SliderProps = { id: string; label: string; value: number; model: number; min: number; max: number; step: number; show: (v: number) => string; help: string; onChange: (v: number) => void }
-/** The faint tick marks the model's own figure; the line between tick and handle is what the reader has changed. */
-export function Slider({ id, label, value, model, min, max, step, show, help, onChange }: SliderProps) {
-  const at = (v: number) => (v - min) / (max - min)
-  const css = (p: number) => `calc(6px + ${p} * (100% - 12px))`
-  const a = Math.min(at(value), at(model)), b = Math.max(at(value), at(model))
+/** Says which workbook sheet holds the same figures, and where the model is explained. */
+export function Trace({ sheet, model }: { sheet?: string | null; model: string }) {
+  return <p className="trace">{sheet && <>In the workbook: {sheet}. </>}<a href={`#/models/${model}`}>How this model works</a></p>
+}
+
+/* ---------------------------------------------------------------- tables */
+export function Table({ t, head = '₹ crore', caption }: { t: Grid2; head?: string; caption?: string }) {
+  const fc = (i: number) => (t.fc != null && t.fc > 0 && i >= t.fc ? 'fc' : '')
+  const feeds = t.rows.some((r) => r.feeds)
   return (
-    <div className="slider">
-      <div className="top"><label htmlFor={id}>{label}</label><output htmlFor={id}>{show(value)}</output></div>
-      <div className="track">
-        <i className="was" style={{ left: css(at(model)) }} />
-        <i className="moved" style={{ left: css(a), width: `calc(${b - a} * (100% - 12px))` }} />
-        <input id={id} type="range" min={min} max={max} step={step} value={value} aria-describedby={`${id}-h`} aria-valuetext={show(value)}
-          onChange={(e) => onChange(parseFloat(e.target.value))} />
-      </div>
-      <span className="help" id={`${id}-h`}>{help}</span>
+    <div className="scroll"><table>
+      <caption className="sr">{caption ?? t.title}</caption>
+      <thead><tr><th scope="col">{head}</th>{t.cols.map((c, i) => <th scope="col" key={c + i} className={fc(i)}>{c}{fc(i) && <span className="sr"> forecast</span>}</th>)}{feeds && <th scope="col" className="t feeds">Goes into</th>}</tr></thead>
+      <tbody>{t.rows.map((r, k) => (
+        <tr key={r.label + k} className={r.s ?? ''}><th scope="row">{r.label}{r.note && <small>{r.note}</small>}</th>
+          {r.vals.map((v, i) => <td key={i} className={fc(i)}>{fmt.by(t.fs?.[i] ?? r.f, v)}</td>)}{feeds && <td className="t feeds">{r.feeds ?? ''}</td>}</tr>))}
+      </tbody>
+    </table></div>
+  )
+}
+
+export function Lines({ rows }: { rows: Line[] }) {
+  return <dl className="pairs">{rows.map((x) => <Fragment key={x.label}><dt className={x.total ? 'total' : ''}>{x.label}{x.note && <small>{x.note}</small>}</dt><dd className={x.total ? 'total' : ''}>{fmt.by(x.f, x.v)}</dd></Fragment>)}</dl>
+}
+
+/* ---------------------------------------------------------------- editable figures: blue means yours to change, as in the workbook */
+const pct = (f: string) => f[0] === 'p'
+const digits = (f: string) => (pct(f) ? Math.max(Number(f[1]), 1) : Number(f[1]))
+const show = (f: string, v: number) => (pct(f) ? (v * 100).toFixed(digits(f)) : v.toFixed(digits(f)).replace(/\.00$/, ''))
+
+export function Cell({ label, f, val, model, step, onSet }: { label: string; f: string; val: number; model: number; step: number; onSet: (v: number) => void }) {
+  const [text, setText] = useState<string | null>(null)
+  const changed = Math.abs(val - model) > 1e-9
+  const commit = () => {
+    if (text == null) return
+    const n = Number(text.replace(/[,%₹x\s]/g, '').replace('\u2212', '-'))
+    setText(null)
+    if (text.trim() !== '' && Number.isFinite(n) && text !== show(f, val)) onSet(pct(f) ? n / 100 : n)
+  }
+  const key = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') { commit(); e.currentTarget.select() }
+    if (e.key === 'Escape') setText(null)
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setText(null); onSet(Number((val + (e.key === 'ArrowUp' ? step : -step)).toFixed(6))) }
+  }
+  return (
+    <span className={`cell${changed ? ' changed' : ''}`} title={changed ? `Ours: ${fmt.by(f, model)}` : undefined}>
+      <input inputMode="decimal" aria-label={label} value={text ?? show(f, val)} onFocus={(e) => { setText(show(f, val)); const el = e.currentTarget; requestAnimationFrame(() => el.select()) }}
+        onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={key} />{pct(f) && <i aria-hidden="true">%</i>}
+    </span>
+  )
+}
+
+export function DriverTable({ rows, hist, years, onSet, open }: { rows: Driver[]; hist: string[]; years: string[]; onSet: (d: Driver, i: number, v: number) => void; open: boolean }) {
+  const [mine, setMine] = useState<Record<string, boolean>>({})
+  const isOpen = (k: string) => mine[k] ?? open
+  useEffect(() => setMine({}), [open])
+  return (
+    <div className="scroll"><table className="drivers"><colgroup><col className="first" />{hist.map((y, i) => <col key={y} className={i < hist.length - 1 ? 'past' : ''} />)}{years.map((y) => <col key={y} />)}</colgroup>
+      <thead><tr><th scope="col">Assumption</th>{hist.map((h, i) => <th scope="col" key={h} className={i < hist.length - 1 ? 'past' : ''}>{h}</th>)}{years.map((y) => <th scope="col" key={y} className="fc">{y}<span className="sr"> forecast</span></th>)}</tr></thead>
+      <tbody>{rows.map((d) => (
+        <Fragment key={d.key}>
+          <tr className={d.locked ? 'total' : ''}>
+            <th scope="row">{d.note ? <button className="why" aria-expanded={isOpen(d.key)} onClick={() => setMine({ ...mine, [d.key]: !isOpen(d.key) })}>{d.label}<span>{isOpen(d.key) ? 'Hide reason' : 'Reason'}</span></button> : d.label}</th>
+            {d.hist.map((v, i) => <td key={i} className={i < hist.length - 1 ? 'past' : ''}>{fmt.by(d.f, v)}</td>)}
+            {d.vals.map((v, i) => <td key={i} className="fc">{d.locked ? fmt.by(d.f, v)
+              : <Cell label={`${d.label}, ${years[i]}`} f={d.f} val={v} model={d.model[i]} step={d.step ?? 0.005} onSet={(x) => onSet(d, i, x)} />}</td>)}
+          </tr>
+          {isOpen(d.key) && d.note && <tr className="reason"><td colSpan={1 + hist.length + years.length}><p>{d.note}</p></td></tr>}
+        </Fragment>))}
+      </tbody>
+    </table></div>
+  )
+}
+
+export function Inputs({ rows, onSet }: { rows: Input[]; onSet: (key: string, v: number, model: number) => void }) {
+  return (
+    <div className="inputs">{rows.map((x) => (
+      <div key={x.key}><div className="in-top"><span>{x.label}</span><Cell label={x.label} f={x.f} val={x.val} model={x.model} step={x.step} onSet={(v) => onSet(x.key, v, x.model)} /></div>{x.note && <p>{x.note}</p>}</div>))}
     </div>
   )
 }
 
+/* ---------------------------------------------------------------- sliders */
+/** The faint tick marks our own figure; the line between tick and handle is what the reader has changed. */
+export function Slider({ l, text, onChange }: { l: Lever; text: string; onChange: (v: number) => void }) {
+  const at = (v: number) => Math.min(1, Math.max(0, (v - l.min) / (l.max - l.min)))
+  const css = (p: number) => `calc(6px + ${p} * (100% - 12px))`
+  const a = Math.min(at(l.value), at(l.model)), b = Math.max(at(l.value), at(l.model))
+  return (
+    <div className="slider">
+      <div className="top"><label htmlFor={l.key}>{l.label}</label><output htmlFor={l.key}>{text}</output></div>
+      <div className="track">
+        <i className="was" style={{ left: css(at(l.model)) }} />
+        <i className="moved" style={{ left: css(a), width: `calc(${b - a} * (100% - 12px))` }} />
+        <input id={l.key} type="range" min={l.min} max={l.max} step={l.step} value={l.value} aria-describedby={`${l.key}-h`} aria-valuetext={text} onChange={(e) => onChange(parseFloat(e.target.value))} />
+      </div>
+      <span className="help" id={`${l.key}-h`}>{l.help}</span>
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------- pieces */
 export function Docs({ files, asof }: { files: Record<string, string | null>; asof?: string }) {
   return (
     <div className="docs">
-      {[['report', 'Research report'], ['onepager', 'One-page summary'], ['model', 'Excel model']].map(([k, lab]) => (
-        <a key={k} href={files[k] ?? undefined} download><Download />{lab}</a>
-      ))}
+      {[['report', 'Research report'], ['onepager', 'One-page summary'], ['model', 'Excel model']].map(([k, lab]) => <a key={k} href={files[k] ?? undefined} download><Download />{lab}</a>)}
       {asof && <span className="asof">{asof}</span>}
     </div>
   )
 }
 
-export function Verdict({ rating, upside }: { rating: string; upside: number }) {
+export function Verdict({ rating, upside, mine }: { rating: string; upside: number; mine: boolean }) {
   return (
     <div className="verdict">
       <strong className={`num rate-${rating}`}>{fmt.rating(rating)}</strong>
-      <span>Our value is {fmt.pct(Math.abs(upside))} {upside < 0 ? 'below' : 'above'} the price</span>
+      <span>{mine ? 'Your' : 'Our'} value is {fmt.pct(Math.abs(upside))} {upside < 0 ? 'below' : 'above'} the price</span>
     </div>
   )
 }
 
-/** Bar that stays in view while reading: live value and the way around the page. */
-export function ReadingBar({ name, value, price, changed, links }: { name: string; value: number; price: number; changed: boolean; links: [string, string][] }) {
-  const [on, setOn] = useState('')
-  const v = useTween(value)
-  useEffect(() => {
-    const pick = () => {
-      const cur = links.filter(([id]) => (document.getElementById(id)?.getBoundingClientRect().top ?? 1e9) < 140)
-      setOn(cur.length ? cur[cur.length - 1][0] : '')
-    }
-    pick(); window.addEventListener('scroll', pick, { passive: true })
-    return () => window.removeEventListener('scroll', pick)
-  }, [links])
-  const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+/** The models in running order, each with the question it answers and what it said for this company. */
+export function Chain({ links, id }: { links: Link[]; id: string }) {
   return (
-    <div className="subnav"><div className="wrap">
-      <div className="live"><em style={{ fontStyle: 'normal' }}>{name}, {changed ? 'your value' : 'our value'} </em><span className="num">{fmt.inr(v)}</span> against {fmt.price(price)}</div>
-      <nav className="links" aria-label="On this page">{links.map(([id, lab]) => <button key={id} aria-current={on === id ? 'true' : undefined} onClick={() => go(id)}>{lab}</button>)}</nav>
-    </div></div>
+    <ol className="chain">{links.map((x, i) => (
+      <li key={x.name}><a href={x.sheet ? `#/company/${id}/${x.tab}` : undefined}>
+        <span className="n num" aria-hidden="true">{i + 1}</span>
+        <span className="what"><strong>{x.name}</strong><span>{x.q}</span></span>
+        <span className={`out${x.sheet ? '' : ' none'}`}>{x.out}</span>
+      </a></li>))}
+    </ol>
   )
 }
 
-export function Needs({ items }: { items: { figure: string; what: string; against: string }[] }) {
-  return <div className="needs">{items.map((x) => <div key={x.what}><span className="num" style={{ color: 'var(--ink)' }}>{x.figure}</span><strong>{x.what}</strong><span>{x.against}</span></div>)}</div>
+export function Needs({ items }: { items: { v: number; f: string; what: string; against: string }[] }) {
+  return <div className="needs">{items.map((x) => <div key={x.what}><span className="num">{fmt.by(x.f, x.v)}</span><strong>{x.what}</strong><span>{x.against}</span></div>)}</div>
 }
 
 export function Thesis({ headline, points }: { headline?: string; points?: { title: string; text: string }[] }) {
@@ -119,41 +192,45 @@ export function Thesis({ headline, points }: { headline?: string; points?: { tit
 }
 
 /** Each step of the valuation as a bar that starts where the last one ended. */
-export function Bridge({ rows }: { rows: { label: string; v: number; total?: boolean }[] }) {
-  let run = 0
-  const pos = rows.map((r) => {
-    if (r.total) { run = r.v; return [0, r.v] }
-    const a = run; run += r.v
-    return [Math.min(a, run), Math.max(a, run)]
-  })
-  const max = Math.max(...pos.map((p) => p[1]))
+export function Bridge({ rows }: { rows: { label: string; v: number; total: boolean }[] }) {
+  const pos = rows.reduce<{ run: number; out: [number, number][] }>((s, r) => {
+    const a = r.total ? 0 : s.run, b = r.total ? r.v : s.run + r.v
+    return { run: b, out: [...s.out, [Math.min(a, b), Math.max(a, b)]] }
+  }, { run: 0, out: [] }).out
+  const max = Math.max(...pos.map((p) => p[1])), min = Math.min(0, ...pos.map((p) => p[0])), w = max - min || 1
   return (
-    <div className="bridge">
-      {rows.map((r, i) => (
-        <div key={r.label} className={r.total ? 'total' : r.v < 0 ? 'minus' : ''}>
-          <span>{r.label}</span>
-          <span className="bar" aria-hidden="true"><i style={{ left: `${(pos[i][0] / max) * 100}%`, width: `${((pos[i][1] - pos[i][0]) / max) * 100}%` }} /></span>
-          <span className="v">{fmt.num(r.v)}</span>
-        </div>
-      ))}
+    <div className="bridge">{rows.map((r, i) => (
+      <div key={r.label} className={r.total ? 'total' : r.v < 0 ? 'minus' : ''}>
+        <span>{r.label}</span>
+        <span className="bar" aria-hidden="true"><i style={{ left: `${((pos[i][0] - min) / w) * 100}%`, width: `${((pos[i][1] - pos[i][0]) / w) * 100}%` }} /></span>
+        <span className="v">{fmt.num(r.v)}</span>
+      </div>))}
     </div>
   )
 }
 
 /** Value per share at each pair of assumptions; tint shows distance from the price. */
-export function Heat({ corner, cols, rows, grid, price }: { corner: string; cols: string[]; rows: string[]; grid: (number | null)[][]; price: number }) {
+export function Heat({ h, price }: { h: HeatT; price: number }) {
   return (
-    <>
+    <div>
+      <h3>{h.title}</h3>
       <div className="scroll"><table className="heat">
-        <thead><tr><th scope="col">{corner}</th>{cols.map((c) => <th scope="col" key={c}>{c}</th>)}</tr></thead>
-        <tbody>{grid.map((row, ri) => (
-          <tr key={ri}><th scope="row">{rows[ri]}</th>{row.map((v, ci) => {
+        <thead><tr><th scope="col">{h.corner}</th>{h.cols.map((c, i) => <th scope="col" key={i}>{fmt.by(h.cf, c)}</th>)}</tr></thead>
+        <tbody>{h.grid.map((row, ri) => (
+          <tr key={ri}><th scope="row">{fmt.by(h.rf, h.rows[ri])}</th>{row.map((v, ci) => {
             const up = v == null ? 0 : v / price - 1
             return <td key={ci} className={ri === 2 && ci === 2 ? 'base' : ''} style={{ background: `rgba(var(${up < 0 ? '--heat-neg' : '--heat-pos'}), ${(Math.min(Math.abs(up), 1) * 0.28).toFixed(3)})` }}>{v == null ? 'n/a' : fmt.num(v)}</td>
           })}</tr>))}
         </tbody>
       </table></div>
-      <p className="note">₹ per share. The darker the red, the further below today's price; green is above it. The outlined cell is our base case.</p>
-    </>
+      {h.note && <p className="note">{h.note}</p>}
+    </div>
   )
+}
+
+export function Checks({ items }: { items: CheckT[] }) {
+  const groups = [...new Set(items.map((x) => x.group))]
+  return <>{groups.map((g) => (
+    <div key={g}><h3>{g}</h3><ul className="checks">{items.filter((x) => x.group === g).map((x) => (
+      <li key={x.label} className={x.ok ? 'ok' : 'flag'}>{x.ok ? <Check /> : <Flag />}<div>{x.label}<span className="sr">{x.ok ? ', passed' : `, ${x.level}`}</span><span>{x.detail}</span></div></li>))}</ul></div>))}</>
 }

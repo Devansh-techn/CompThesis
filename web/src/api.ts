@@ -1,66 +1,49 @@
-export type CompanyListItem = {
-  id: string; name?: string; ticker?: string; price?: number; value_per_share?: number
-  upside?: number; rating?: string; weighted?: number | null; error?: string; engine?: string
-  method?: string; price_date?: string | null; low?: number; high?: number
-  short_name?: string | null; subtitle?: string | null; sector?: string | null; cover?: string | null; report?: string | null
+export type Tab = 'overview' | 'filings' | 'analysis' | 'forecast' | 'statements' | 'valuation' | 'cases' | 'peers' | 'checks'
+export type Link = { tab: Tab; name: string; q: string; out: string; sheet: string | null }
+export type Result = { value: number; fye: number; price: number; upside: number; rating: string; low: number; high: number; range_label: string; weighted: number | null; exit: number | null }
+
+export type CompanyListItem = Partial<Result> & {
+  id: string; error?: string; engine?: string; name?: string; ticker?: string; method?: string; price_date?: string | null
+  short_name?: string | null; subtitle?: string | null; sector?: string | null; cover?: string | null; report?: string | null; chain?: Link[]
 }
 
-export type Features = { extract: boolean; local_ai: boolean }
-
-export type Content = { headline?: string; subtitle?: string; sector?: string; short_name?: string; thesis?: { title: string; text: string }[]
-  risks_upside?: string[]; risks_downside?: string[]; error?: string }
-
+export type Row = { label: string; vals: (number | null)[]; f?: string; s?: 'total' | 'memo' | 'check'; note?: string; feeds?: string | null }
+export type Grid2 = { title: string; cols: string[]; fc: number | null; rows: Row[]; fs?: string[]; sources?: { year: number; text: string; url: string | null }[] }
+export type Driver = { key: string; label: string; f: string; step?: number; hist: (number | null)[]; vals: number[]; model: number[]; note: string; locked?: boolean }
+export type Input = { key: string; label: string; f: string; step: number; val: number; model: number; note: string }
+export type Line = { label: string; v: number; f: string; total?: boolean; note?: string }
+export type Heat = { id: string; title: string; corner: string; cf: string; rf: string; cols: number[]; rows: number[]; grid: (number | null)[][]; note?: string }
+export type Lever = { key: string; target: 'lever' | 'input'; label: string; value: number; model: number; min: number; max: number; step: number; show: string; help: string }
+export type Check = { group: string; label: string; ok: boolean; level: string; detail: string }
 export type Prices = { date: string; close: number; index: number | null }[]
+export type Implied = { label: string; low: number; mid: number; high: number }
 
-export type Valuation = {
-  value_per_share: number; value_per_share_fye: number; price: number; upside: number; rating: string
-  wacc: number; ke: number; terminal_growth: number; ronic: number | null; beta: number
-  risk_free_rate: number; equity_risk_premium: number
-  enterprise_value: number; equity_value: number; pv_explicit: number; pv_fade: number; pv_terminal: number
-  bridge: Record<string, number>; beyond_forecast_share: number; terminal_only_share: number | null
-  shares: number; warnings: string[]
+export type Model = {
+  id: string; engine: 'fcff' | 'bank'; name: string; ticker: string; method: string; years: number[]; n_hist: number
+  result: Result; statements: Grid2[]; drivers: { title: string; rows: Driver[] }[]; segments: Grid2 | null; ratios: Grid2[]
+  charts: { title: string; kind: 'bars' | 'line'; vals: (number | null)[]; f: string }[]
+  coc: Line[]; schedule: Grid2[]; terminal: Line[]; bridge: { label: string; v: number; total: boolean }[]
+  flows: { years: number[]; vals: number[]; pv: number[]; n_solid: number } | null
+  inputs: Input[]; fixed: Line[]; needs: { v: number; f: string; what: string; against: string }[]; grids: Heat[]
+  scenarios: { name: string; p: number; growth: number; cogs: number; wacc: number; g: number; value: number; upside: number }[] | null
+  multiples: Grid2; subs?: Grid2
+  peers: { cols: string[]; fs: string[]; rows: Row[]; implied: Implied[]; note: string; sources: { name: string; url: string | null; note: string }[] } | null
+  checks: Check[]; chain: Link[]; limits: string[]; warnings: string[]; levers: Lever[]
 }
 
-export type Company = {
-  id: string; name: string; ticker: string; unit: string; currency: string
-  years: number[]; n_hist: number
-  financials: Record<string, number[]>; ratios: Record<string, (number | null)[]>
-  valuation: Valuation
-  scenarios: { name: string; probability: number; growth_delta: number; cogs_delta: number; wacc_delta: number
-    tg_delta: number; value_per_share: number; upside: number }[]
-  weighted: number
-  implied: { wacc: number | null; terminal_growth: number | null; revenue_cagr_10y: number | null }
-  sensitivity: { waccs: number[]; gs: number[]; grid: (number | null)[][] }
-  drivers: Record<string, number[]>; driver_notes: Record<string, string>
-  segments: null | { names: string[]; history: Record<string, Record<string, number>>; forecast: Record<string, number[]>;
-    growth: Record<string, number[]> }
-  checks: { validation: string[]; tieout_failures: string[] }
-  market: { meta?: { fifty_two_week_high?: number; fifty_two_week_low?: number; source?: string; shareholding?: Record<string, number | string> };
-    prices?: Prices }
-  content: Content
-  files: Record<string, string | null>
-}
-
-export type Overrides = { growth_delta: number; cogs_delta: number; wacc_delta: number; terminal_growth: number; ronic: number; fade_years: number }
-
-export type Bank = {
-  id: string; name: string; ticker: string; hist_years: number[]; years: number[]
-  history: Record<string, (number | null)[]>; forecast: Record<string, number[]>
-  drivers: Record<string, number[]>; driver_notes: Record<string, string>
-  valuation: { value_per_share: number; value_per_share_fye: number; price: number; upside: number; rating: string; ke: number
-    terminal_growth: number; long_run_roe: number; beta: number; risk_free_rate: number; bv0: number; pv_ri: number; pv_terminal_premium: number
-    bank_equity_value: number; subsidiaries_value: number; holdco_discount: number; equity_value: number
-    subsidiaries: { name: string; stake: number; value: number; basis: string; attributable: number; after_discount: number }[]
-    pb_at_price: number; justified_pb: number; implied_long_run_roe: number | null; implied_ke: number | null; warnings: string[] }
-  sensitivity: { ke: number[]; roe_lr: number[]; grid: number[][] }
+/** The published model carries everything that does not change with the reader's assumptions as well. */
+export type Published = Model & {
+  reported: Grid2[]; reported_basis: string; segment_source: string | null
+  flags: { items: { year: number; area: string; severity: string; text: string }[]; text: string } | null
+  files: Record<string, string | null>; price_date: string | null
   market: { meta?: { fifty_two_week_high?: number; fifty_two_week_low?: number }; prices?: Prices }
-  files: Record<string, string | null>; content: Content
-  peers?: { subject: string; basis: string; median: Record<string, number>; implied: { pb: { mid: number }; pe: { mid: number } }
-    rows: { ticker: string; name: string; mcap: number; pb: number; pe: number; roe: number; gnpa: number; beta: number; ke_capm: number; ke_implied: number }[] } | null
+  content: { headline?: string; subtitle?: string; sector?: string; short_name?: string; thesis?: { title: string; text: string }[]
+    risks_upside?: string[]; risks_downside?: string[]; monitorables?: string[]; error?: string }
 }
 
-export type BankOverrides = { ke_delta: number; long_run_roe: number; terminal_growth: number; growth_delta: number; nim_delta: number; credit_cost_delta: number }
-export type BankWhatIf = { value_per_share: number; upside: number; rating: string; ke: number; justified_pb: number; roe_last: number; pat_last: number; warnings: string[] }
+export type Case = { levers: Record<string, number>; drivers: Record<string, number[]>; inputs: Record<string, number> }
+export const NO_CASE: Case = { levers: {}, drivers: {}, inputs: {} }
+export type Features = { extract: boolean; local_ai: boolean }
 
 export type Extraction = {
   years: number[]; unit: string; pages: Record<string, string[]>
@@ -78,23 +61,13 @@ async function j<T>(r: Response): Promise<T> {
   return r.json() as Promise<T>
 }
 
-export type Flags = {
-  flags: { year: number; area: string; severity: 'watch' | 'notable'; text: string }[]
-  commentary: { text: string; source: string; note?: string; rejected_numbers?: string[] }
-}
-
 export const api = {
-  flags: (id: string, ai = false) => fetch(`/api/companies/${id}/flags?ai=${ai}`).then(j<Flags>),
   companies: () => fetch('/api/companies').then(j<CompanyListItem[]>),
-  company: (id: string) => fetch(`/api/companies/${id}`).then(j<Company>),
-  bank: (id: string) => fetch(`/api/companies/${id}`).then(j<Bank>),
+  company: (id: string) => fetch(`/api/companies/${id}`).then(j<Published>),
+  run: (id: string, c: Case, signal?: AbortSignal) =>
+    fetch(`/api/companies/${id}/case`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c), signal }).then(j<Model>),
   features: () => fetch('/api/health').then(j<{ features: Features }>).then((h) => h.features),
-  revalue: (id: string, o: Overrides, signal?: AbortSignal) =>
-    fetch(`/api/companies/${id}/revalue`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o), signal })
-      .then(j<{ valuation: Valuation; revenue: number[]; ebitda_margin: number[] }>),
-  revalueBank: (id: string, o: BankOverrides, signal?: AbortSignal) =>
-    fetch(`/api/companies/${id}/revalue-bank`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o), signal })
-      .then(j<BankWhatIf>),
+  commentary: (id: string) => fetch(`/api/companies/${id}/commentary`).then(j<{ text: string; source: string; note?: string }>),
   extract: (file: File) => {
     const fd = new FormData(); fd.append('file', file)
     return fetch('/api/extract', { method: 'POST', body: fd }).then(j<Extraction>)
@@ -102,14 +75,22 @@ export const api = {
 }
 
 const minus = (t: string) => t.replace('-', '\u2212')
+const loc = (x: number, d: number) => x.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d })
 
 export const fmt = {
   pct: (x: number | null | undefined, d = 1) => (x == null || Number.isNaN(x) ? '–' : minus(`${(x * 100).toFixed(d)}%`)),
-  pp: (x: number, d = 1) => (Math.abs(x) < 1e-9 ? 'as modelled' : `${x > 0 ? '+' : '\u2212'}${Math.abs(x * 100).toFixed(d)} pts`),
-  inr: (x: number | null | undefined, d = 0) => (x == null ? '–' : minus(`₹${x.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d })}`)),
+  pp: (x: number, d = 1) => (Math.abs(x) < 1e-9 ? 'as ours' : `${x > 0 ? '+' : '\u2212'}${Math.abs(x * 100).toFixed(d)} pts`),
+  inr: (x: number | null | undefined, d = 0) => (x == null ? '–' : `${x < 0 ? '\u2212' : ''}₹${loc(Math.abs(x), d)}`),
   /** Prices keep their paise when they have any. */
-  price: (x: number | null | undefined) => (x == null ? '–' : `₹${x.toLocaleString('en-IN', Number.isInteger(x) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`),
-  num: (x: number | null | undefined, d = 0) => (x == null ? '–' : minus(x.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }))),
+  price: (x: number | null | undefined) => (x == null ? '–' : `₹${loc(x, Number.isInteger(x) ? 0 : 2)}`),
+  num: (x: number | null | undefined, d = 0) => (x == null ? '–' : minus(loc(Math.abs(x) < 0.5 * 10 ** -d ? 0 : x, d))),
   date: (s: string) => new Date(`${s}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
   rating: (r: string) => r.charAt(0) + r.slice(1).toLowerCase(),
+  /** Format codes shared with the server: n0 p1 x2 d0 r0 y0 pp. */
+  by: (f: string | undefined, x: number | null | undefined): string => {
+    if (x == null) return '–'
+    const k = (f ?? 'n0')[0], d = Number((f ?? 'n0')[1])
+    if (f === 'pp') return Math.abs(x) < 1e-9 ? 'none' : fmt.pp(x)
+    return k === 'p' ? fmt.pct(x, d) : k === 'x' ? minus(`${x.toFixed(d)}x`) : k === 'r' ? fmt.inr(x, d) : k === 'y' ? `${x}` : fmt.num(x, d)
+  },
 }

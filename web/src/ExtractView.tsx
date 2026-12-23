@@ -39,9 +39,9 @@ export function ExtractView({ top, enabled }: { top: ReactNode; enabled: boolean
         {!res ? !busy && enabled && (
           <Section id="about" title="What you get back">
             <dl className="origins">
-              <dt>Every line with its page</dt><dd>The label as the company printed it, the page it came from, and both years in ₹ crore</dd>
-              <dt>13 checks</dt><dd>Totals, profit arithmetic and the cash movement all have to agree before you trust it</dd>
-              <dt>What it leaves out</dt><dd>Figures that only appear in the notes, such as overdrafts netted against cash. Add those by hand</dd>
+              <div><dt>Every line with its page</dt><dd>The label as the company printed it, the page it came from, and both years in ₹ crore</dd></div>
+              <div><dt>13 checks</dt><dd>Totals, profit arithmetic and the cash movement all have to agree before you trust it</dd></div>
+              <div><dt>What it leaves out</dt><dd>Figures that only appear in the notes, such as overdrafts netted against cash. Add those by hand</dd></div>
             </dl>
           </Section>
         ) : <>

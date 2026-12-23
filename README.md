@@ -26,7 +26,7 @@ for example, looks cheap against peer banks on P/B and P/E; its report sets out 
 ```bash
 pip install -r requirements.txt    # Python 3.10+
 python -m compthesis run examples/demo_company.json --out out
-python -m pytest tests -q          # 69 tests; those needing LibreOffice or the source PDFs skip if absent
+python -m pytest tests -q          # 85 tests; those needing LibreOffice or the source PDFs skip if absent
 ```
 
 Research report (full PDF + one-page summary), built from the same engine run as the workbook:
@@ -60,18 +60,36 @@ uvicorn api.app:app --port 8000          # serves the API and the built dashboar
 cd web && npm install && npm run dev      # http://localhost:5173
 ```
 
-* **Home:** every company's value as a share of its price on one scale, with rating, method and the report covers.
-* **Company page:** a ruler showing our value (solid) and what the price asks beyond it (hatched), then a **what-if panel**
-  that moves the ruler using the same engine as the Excel model, the thesis, what the price would need to be fair, how the
-  value adds up, sensitivity, scenarios, reported and forecast financials, checks, risks and unusual movements.
+The site is laid out as the chain of models, in the order they run, and every one of them is live:
+
+* **Home:** each model's question and today's answer for the company you pick, then every company's value as a share of its price.
+* **Models:** what each model does, its formula, what goes in, where it stops, and what it says for each company.
+* **Company workspace**, one tab per group of models:
+
+  | Tab | Shows | You can change |
+  |---|---|---|
+  | Overview | The ten models with their answers, thesis, what the price needs, risks, downloads | |
+  | Filings | Every reported line with its source page and the standard line it goes into | |
+  | Analysis | Ratios for reported and forecast years, unusual movements | |
+  | Forecast | Revenue build by business and every yearly driver with its reason | Every driver, year by year |
+  | Statements | Income statement, balance sheet and cash flow, five reported and five forecast years (a bank: three reported) | |
+  | Valuation | Cost of capital, cash flows or residual income, terminal value, bridge to one share | Every valuation input |
+  | Scenarios | Bear, base and bull, sensitivity tables, reverse valuation | Six sliders |
+  | Peers | Rivals' multiples and the value they imply | |
+  | Checks | Every model check, how the rating is set, what the model leaves out | |
+
+  Figures in blue are inputs, as in the workbook. Changing one re-runs every model through the same Python engine, and the
+  change follows you across the tabs until you undo it. Nothing is saved.
 * **Read a filing:** upload a statements PDF or full annual report; see every extracted line with its page and
   label, and the 13 internal checks.
 
 Design: every colour is in `web/src/theme.css`; charts are hand-drawn SVG (`web/src/charts.tsx`, `web/src/rule.tsx`); fonts
 (Tiro Devanagari Hindi, Anek Latin) are bundled, so the page loads nothing from other sites.
 
-API: `GET /api/companies`, `GET /api/companies/{id}`, `POST /api/companies/{id}/revalue` (banks: `/revalue-bank`), `GET /api/companies/{id}/files/{model|report|onepager|cover}`,
-`POST /api/extract`. Nothing the what-if panel does is saved.
+API: `GET /api/companies`, `GET /api/companies/{id}` (every model for one company), `POST /api/companies/{id}/case` with
+`{"levers": {}, "drivers": {}, "inputs": {}}` (the same models with your assumptions; refused with a reason if they make no sense),
+`GET /api/companies/{id}/files/{model|report|onepager|cover}`, `GET /api/companies/{id}/commentary` (local AI), `POST /api/extract`.
+All of it comes from `compthesis/workspace.py`, which only arranges what the engine computes.
 
 ### Hosting
 
@@ -112,7 +130,7 @@ margin shifts of 150+ bps, working-capital days moving 10+ days, cash conversion
 income, exceptional items, tax-rate swings, leverage changes). Every flag carries its figures. Optionally a **local**
 model served by Ollama (free, on your machine; `OLLAMA_HOST`, default `http://127.0.0.1:11434`) words the flags into a
 paragraph. It never calculates: if its text contains any number that is not in the flags, the text is discarded and
-the rule-based summary is shown. In the web app: "Unusual movements in the history" → "Word with local AI (Ollama)".
+the rule-based summary is shown. In the web app: Analysis tab, "Unusual movements", "Reword with local AI".
 
 ## Annual-report extraction
 

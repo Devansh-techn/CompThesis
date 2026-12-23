@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, fmt, type CompanyListItem, type Features } from './api'
-import { BankView } from './BankView'
-import { CompanyView } from './CompanyView'
+import { CompanyPage, isTab, TABS } from './CompanyPage'
 import { ExtractView } from './ExtractView'
 import { Home } from './Home'
 import { Chevron } from './icons'
+import { ModelsPage } from './ModelsPage'
+import type { Tab } from './api'
 
-type View = { kind: 'home' } | { kind: 'company'; id: string } | { kind: 'extract' }
+type View = { kind: 'home' } | { kind: 'company'; id: string; tab: Tab } | { kind: 'models'; at?: string } | { kind: 'extract' }
 
 function parse(hash: string): View {
   const h = hash.replace(/^#\/?/, '')
-  if (h.startsWith('company/')) return { kind: 'company', id: h.slice(8) }
+  const [page, a, b = 'overview'] = h.split('/')
+  if (page === 'company' && a) return { kind: 'company', id: a, tab: isTab(b) ? b : 'overview' }
+  if (page === 'models') return { kind: 'models', at: a }
   if (h === 'extract') return { kind: 'extract' }
   return { kind: 'home' }
 }
@@ -35,7 +38,8 @@ export function Masthead({ list, view, features }: { list: CompanyListItem[] | n
             ))}
           </div>
         </details>
-        {features?.extract && <a href="#/extract" aria-current={view.kind === 'extract' ? 'page' : undefined}>Read a filing</a>}
+        <a href="#/models" aria-current={view.kind === 'models' ? 'page' : undefined}>Models</a>
+        {features?.extract && <a className="wide" href="#/extract" aria-current={view.kind === 'extract' ? 'page' : undefined}>Read a filing</a>}
       </nav>
     </header>
   )
@@ -55,8 +59,13 @@ export default function App() {
   }, [])
   const co = view.kind === 'company' ? list?.find((c) => c.id === view.id) : undefined
   useEffect(() => {
-    window.scrollTo(0, 0)
-    document.title = co ? `${co.short_name ?? co.name}: ${fmt.inr(co.value_per_share)} against ${fmt.price(co.price)}, CompThesis` : view.kind === 'extract' ? 'Read a filing, CompThesis' : 'CompThesis: what Indian companies are worth, from their filings'
+    const part = view.kind === 'models' && view.at ? document.getElementById(view.at) : null
+    if (part) part.scrollIntoView(); else window.scrollTo(0, 0)
+  }, [view])
+  useEffect(() => {
+    const tab = view.kind === 'company' && view.tab !== 'overview' ? ` ${TABS.find(([k]) => k === view.tab)![1].toLowerCase()}` : ''
+    document.title = co ? `${co.short_name ?? co.name}${tab}: ${fmt.inr(co.value)} against ${fmt.price(co.price)}, CompThesis`
+      : view.kind === 'extract' ? 'Read a filing, CompThesis' : view.kind === 'models' ? 'The models, CompThesis' : 'CompThesis: valuation models for Indian companies, from their filings'
   }, [view, co])
   const top = <Masthead list={list} view={view} features={features} />
   const others = list?.filter((c) => !c.error && c.id !== co?.id) ?? []
@@ -65,12 +74,14 @@ export default function App() {
       {err ? (
         <div className="cover wait"><div className="wrap">{top}<p className="error" role="alert">The server did not answer ({err}). If you run CompThesis yourself, start it with: uvicorn api.app:app. Otherwise wait a minute and reload the page.</p></div></div>
       ) : view.kind === 'home' ? <Home top={top} list={list} />
+        : view.kind === 'models' ? <ModelsPage top={top} list={list} extract={!!features?.extract} />
         : view.kind === 'extract' ? <ExtractView top={top} enabled={features?.extract ?? null} />
           : !list ? <div className="cover wait"><div className="wrap">{top}</div></div>
             : !co || co.error ? <div className="cover wait"><div className="wrap">{top}<p className="error" role="alert">{co?.error ? `This company's model did not load: ${co.error}` : 'There is no company at this address. Pick one from the Companies menu.'}</p></div></div>
-              : co.engine === 'bank' ? <BankView key={co.id} id={co.id} co={co} top={top} /> : <CompanyView key={co.id} id={co.id} co={co} top={top} localAi={!!features?.local_ai} />}
+              : <CompanyPage key={co.id} id={co.id} tab={view.tab} co={co} top={top} localAi={!!features?.local_ai} />}
       <footer><div className="wrap">
         {co && others.length > 0 && <p style={{ marginBottom: 16, color: 'var(--ink)' }}>Read next: {others.map((c, i) => <span key={c.id}>{i > 0 && ' or '}<a href={`#/company/${c.id}`}>{c.short_name ?? c.name}</a></span>)}</p>}
+        {features?.extract && <p><a href="#/extract">Read a filing</a> of your own</p>}
         <p>For education only, not investment advice. The author is not a SEBI-registered adviser or research analyst.</p>
       </div></footer>
     </>

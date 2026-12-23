@@ -21,7 +21,9 @@
   /* data */
   --data: #171a1e;          /* our value, reported figures, the subject company */
   --data-2: #9aa1a9;        /* comparison series */
-  --accent: #171a1e;        /* what the reader changes: sliders and what-if lines */
+  --accent: #1f4fa3;        /* what the reader changes: sliders and what-if lines */
+  --edit: #1f4fa3;          /* figures the reader may change: blue, as in the Excel model */
+  --edit-wash: #e9eef8;
   --neg: #a4322a;
   --pos: #22683f;
   --hold: #7a5a10;

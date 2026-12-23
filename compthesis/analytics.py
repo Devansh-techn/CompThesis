@@ -20,14 +20,14 @@ def market_ev(res: DCFResult) -> float:
     return res.price * res.shares + bridge_adjustment(res)
 
 
-def implied_terminal_growth(fin: Financials, vi: ValuationInputs) -> Optional[float]:
+def implied_terminal_growth(fin: Financials, vi: ValuationInputs, wacc_delta: float = 0.0) -> Optional[float]:
     """Terminal growth that makes DCF value per share = price (bisection on the full model; WACC and the
     associates value held, so the answer reflects the operating business only)."""
     import dataclasses
-    base = run_dcf(fin, vi)
+    base = run_dcf(fin, vi, wacc_delta)
     vi = dataclasses.replace(vi, associates_value_override=base.investments_in_associates)
     hi_g = min(base.wacc, base.ke) - 1e-4
-    f = lambda gg: run_dcf(fin, vi, 0.0, gg - vi.terminal_growth).value_per_share - vi.price
+    f = lambda gg: run_dcf(fin, vi, wacc_delta, gg - vi.terminal_growth).value_per_share - vi.price
     lo = -0.05
     try:
         if f(lo) > 0 or f(hi_g) < 0:
@@ -84,7 +84,7 @@ def wacc_exit_grid(fin: Financials, vi: ValuationInputs, res: DCFResult) -> Dict
     return {"multiples": mults, "waccs": waccs, "grid": grid}
 
 
-def operating_grid(hist: Financials, drivers: Drivers, vi: ValuationInputs) -> Dict:
+def operating_grid(hist: Financials, drivers: Drivers, vi: ValuationInputs, wacc_delta: float = 0.0) -> Dict:
     """Value per share for revenue-growth deltas (cols) x COGS % deltas (rows), full model re-run each cell."""
     g_d = [(k - 2) * OP_GRID_STEP for k in range(5)]
     c_d = [(k - 2) * OP_GRID_STEP for k in range(5)]
@@ -93,17 +93,18 @@ def operating_grid(hist: Financials, drivers: Drivers, vi: ValuationInputs) -> D
         row = []
         for gd in g_d:
             fin = forecast(hist, apply_scenario(drivers, Scenario("grid", gd, cd)))
-            row.append(run_dcf(fin, vi).value_per_share)
+            row.append(run_dcf(fin, vi, wacc_delta).value_per_share)
         grid.append(row)
     return {"growth_deltas": g_d, "cogs_deltas": c_d, "grid": grid}
 
 
-def implied_growth_cagr(hist: Financials, drivers: Drivers, vi: ValuationInputs, years: int = 10) -> Optional[float]:
+def implied_growth_cagr(hist: Financials, drivers: Drivers, vi: ValuationInputs, years: int = 10,
+                        wacc_delta: float = 0.0) -> Optional[float]:
     """Constant revenue growth for ``years`` (margins/ratios held at the final driver values) that justifies the price."""
     def val(g):
         v = {k: [x[-1]] * years for k, x in drivers.values.items()}
         v["revenue_growth"] = [g] * years
-        return run_dcf(forecast(hist, Drivers(v)), vi).value_per_share
+        return run_dcf(forecast(hist, Drivers(v)), vi, wacc_delta).value_per_share
     lo, hi = -0.05, 0.60
     if val(lo) > vi.price or val(hi) < vi.price:
         return None
