@@ -40,6 +40,7 @@ button, input { font: inherit; color: inherit; }
 
 /* ---------- cover band ---------- */
 .cover { background: var(--cover); color: var(--cover-ink); }
+.cover > .wrap { display: flow-root; }
 .masthead { display: flex; align-items: center; gap: 32px; min-height: 72px; border-bottom: 1px solid var(--cover-line); }
 .brand { font-family: var(--serif); font-size: 24px; text-decoration: none; line-height: 1; padding: 8px 0; }
 .masthead nav { display: flex; gap: 24px; margin-left: auto; align-items: center; font-size: 16px; }
@@ -119,7 +120,7 @@ button, input { font: inherit; color: inherit; }
 /* ---------- sections: heading in the margin, content beside it ---------- */
 .sec { display: grid; grid-template-columns: 264px minmax(0, 1fr); column-gap: 72px; row-gap: 24px; padding: 64px 0; border-top: 1px solid var(--line); }
 .sec:first-child { border-top: 0; }
-.side p { color: var(--ink-3); font-size: 16px; line-height: 1.5; margin-top: 12px; }
+.side p { overflow-wrap: anywhere; color: var(--ink-3); font-size: 16px; line-height: 1.5; margin-top: 12px; }
 .side .key { margin-top: 16px; flex-direction: column; gap: 8px; }
 .main { min-width: 0; }
 .main > * + * { margin-top: 40px; }
