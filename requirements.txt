@@ -1,0 +1,9 @@
+openpyxl
+pytest
+jinja2
+matplotlib
+playwright
+fastapi
+uvicorn
+python-multipart
+httpx

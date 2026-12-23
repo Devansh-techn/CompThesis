@@ -1,0 +1,152 @@
+{
+ "company": {
+  "name": "HDFC Bank Limited",
+  "ticker": "HDFCBANK",
+  "currency": "INR",
+  "unit": "crore",
+  "engine": "bank",
+  "source_notes": "Standalone Indian GAAP statements FY2024-FY2026 (post-merger) from the FY2025 and FY2026 annual reports; see reported.json."
+ },
+ "historical": {
+  "reported": "reported.json"
+ },
+ "drivers": {
+  "advances_growth": [
+   0.15,
+   0.135,
+   0.13,
+   0.125,
+   0.12
+  ],
+  "deposits_growth": [
+   0.17,
+   0.15,
+   0.145,
+   0.14,
+   0.13
+  ],
+  "nim": [
+   0.033,
+   0.0332,
+   0.0335,
+   0.0335,
+   0.0335
+  ],
+  "other_income_to_assets": [
+   0.0118,
+   0.0118,
+   0.0118,
+   0.0118,
+   0.0118
+  ],
+  "cost_to_income": [
+   0.404,
+   0.4,
+   0.396,
+   0.392,
+   0.39
+  ],
+  "credit_cost": [
+   0.005,
+   0.005,
+   0.005,
+   0.005,
+   0.005
+  ],
+  "tax_rate": [
+   0.252,
+   0.252,
+   0.252,
+   0.252,
+   0.252
+  ],
+  "payout": [
+   0.27,
+   0.27,
+   0.27,
+   0.27,
+   0.27
+  ]
+ },
+ "assumption_notes": {
+  "advances_growth": "FY27 15%: gross advances +16.3% YoY at September 2026 (Q2 FY27). FY26 +12.1%, FY25 +5.4% (post-merger deleveraging as the credit-deposit ratio came down). Then 13.5% easing to 12%.",
+  "deposits_growth": "FY27 17%: period-end deposits +18.8% YoY at September 2026. FY25-FY26 +14.1% / +14.4%. Then 15% easing to 13%, ahead of advances, so high-cost borrowings keep falling as a share of the balance sheet (FY24-FY26 18.3% -> 14.0% -> 11.2%).",
+  "nim": "Net interest income / average interest-earning assets (cash, bank balances, investments, advances). FY25 3.45%, FY26 3.29%; Q2 FY27 3.32% on interest-earning assets, down quarter on quarter after policy-rate cuts. FY27 3.30%, edging to 3.35% as borrowings shrink relative to deposits; no return to the FY25 level is assumed.",
+  "other_income_to_assets": "Core other income (excluding the ₹9,179 cr gain on the HDB Financial IPO and dividends from subsidiaries, which are valued separately) / average total assets: FY25 1.15%, FY26 1.24% (includes treasury gains). Q2 FY27 other income fell 3.6% YoY. 1.18% a year.",
+  "cost_to_income": "On core income (excluding one-off gains and subsidiary dividends, the same basis as the forecast): FY24-FY26 42.5% / 41.0% / 40.4%. Reported FY26 38.0% and Q2 FY27 39.1% include treasury and transaction gains. 40.4% in FY27 improving to 39.0% by FY31 on operating leverage.",
+  "credit_cost": "Credit provisions excluding floating provisions / average advances: FY25 0.46%, FY26 0.52%. Q2 FY27 0.44%. 0.50% a year, through the cycle.",
+  "tax_rate": "25.2%, the statutory rate. FY25 effective 23.9%; FY26 21.5% included a ₹1,144 cr tax write-back.",
+  "payout": "27%: the ₹13 final dividend for FY26 (post-bonus) is ~27% of FY26 profit. The FY26 special interim dividend (₹2.5 post-bonus, ₹3,837 cr) is treated as one-off and excluded."
+ },
+ "valuation": {
+  "risk_free_rate": 0.0542,
+  "beta": 1.03,
+  "equity_risk_premium": 0.0708,
+  "terminal_growth": 0.05,
+  "long_run_roe": 0.15,
+  "price": 864.7,
+  "shares": 1542.8,
+  "roll_forward_years": 0.7288,
+  "dividends_since_valuation_date": 13.0,
+  "holdco_discount": 0.2,
+  "subsidiaries": [
+   {
+    "name": "HDFC Life Insurance",
+    "stake": 0.5054,
+    "value": 127624.0,
+    "basis": "Market value: 217.23 cr shares (215.78 cr at FY26 per HDFC Life annual report, plus 1.45 cr issued to the bank on 16 Jun 2026) x ₹587.50 (NSE close 22 Dec 2026). Stake 50.54% after the preferential issue (IR26 Directors' report); the ~₹1,000 cr the bank paid is not deducted from its book value.",
+    "listed": true
+   },
+   {
+    "name": "HDFC Asset Management",
+    "stake": 0.5237,
+    "value": 116927.5,
+    "basis": "Market value: 42.84 cr shares (HDFC AMC FY26 annual report, after the Nov 2025 bonus) x ₹2,729.40 (NSE close 21 Dec 2026; 22 Dec missing in the data feed)",
+    "listed": true
+   },
+   {
+    "name": "HDB Financial Services",
+    "stake": 0.7412,
+    "value": 41508.6,
+    "basis": "Market value: ~82.67 cr shares x ₹502.10 (NSE close 22 Dec 2026). Share count derived from the IPO note (13.51 cr shares sold, ₹2,500 cr fresh issue at ₹740, stake 94.32% -> 74.12%)",
+    "listed": true
+   },
+   {
+    "name": "HDFC ERGO General Insurance",
+    "stake": 0.5033,
+    "value": 5615.38,
+    "basis": "Book: net assets in the FY26 consolidation table (unlisted)",
+    "listed": false
+   },
+   {
+    "name": "HDFC Securities",
+    "stake": 0.9401,
+    "value": 3578.76,
+    "basis": "Book: net assets in the FY26 consolidation table (unlisted)",
+    "listed": false
+   },
+   {
+    "name": "Other unlisted subsidiaries",
+    "stake": 1.0,
+    "value": 908.61,
+    "listed": false,
+    "basis": "Book, attributable: HDFC Capital Advisors 0.8968 x ₹588.91 cr + HDFC Sales ₹329.51 cr + Griha entities ₹46.37 cr + HDFC Trustee ₹4.59 cr (consolidation table)"
+   }
+  ]
+ },
+ "valuation_notes": {
+  "beta": "1.03: own 3-year regression of Friday-close weekly returns against the Nifty 50, Blume-adjusted (raw 1.05; 2-year 1.07, 5-year 1.05). The estimate depends on the weekday used: Wednesday closes give 1.10-1.14. Sensitivity to a 1pp lower cost of equity is shown.",
+  "long_run_roe": "15%: FY25-FY26 ROE 14.3% / 14.0% reported, 13.95% / 13.7% excluding one-offs and subsidiary dividends; HDFC Bank earned 16-17% in FY19-FY23, the five years before the merger. The justified P/B on 15% ROE, 5% growth and a 12.7% cost of equity is 1.30x.",
+  "shares": "1,542.8 cr diluted (FY26 PAT / diluted EPS of ₹48.40), after the August 2025 1:1 bonus.",
+  "dividends_since_valuation_date": "₹13 final dividend for FY26, ex-date 19 Jun 2026.",
+  "holdco_discount": "20% discount on the listed subsidiaries' attributable market value; unlisted ones are carried at book without a further discount.",
+  "roll_forward": "The standalone bank's value at 31 March 2026 is rolled forward at the cost of equity; the listed subsidiaries are already at December 2026 prices and are not rolled forward.",
+  "unlisted_subsidiaries": "HDFC ERGO, HDFC Securities and the smaller unlisted subsidiaries are carried at the bank's share of book value (1.0x). This is conservative: HDFC Securities is highly profitable and listed general insurers trade above book; using peer multiples would add roughly ₹10-15 a share.",
+  "investment_in_subsidiaries_nim": "The ₹13,349 cr cost of investment in subsidiaries is removed from book value but stays inside interest-earning assets in the forecast, so it earns the NIM; the overstatement is about ₹2-3 a share."
+ },
+ "report": {
+  "author": null,
+  "date": "2026-12-23",
+  "platform": "CompThesis"
+ }
+}

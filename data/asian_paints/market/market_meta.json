@@ -1,0 +1,13 @@
+{
+ "source": "Yahoo Finance chart API (query1.finance.yahoo.com/v8/finance/chart/ASIANPAINT.NS and ^NSEI), daily closes, retrieved 23 Dec 2026; the 22 Dec 2026 value is the quote's regular-market price after the close.",
+ "fifty_two_week_high": 2914.5,
+ "fifty_two_week_low": 2115.0,
+ "shareholding_sep_2026": {
+  "promoters": 0.5265,
+  "fii": 0.1376,
+  "dii": 0.205,
+  "public": 0.1302,
+  "others": 0.0007,
+  "source": "INDmoney shareholding (Sep 2026 quarter), retrieved 22 Dec 2026; 'others' is the residual to 100%."
+ }
+}

@@ -1,0 +1,125 @@
+{
+ "company": "HDFC Bank Limited",
+ "ticker": "HDFCBANK",
+ "basis": "Standalone, Indian GAAP (RBI formats), INR crore, fiscal year ending 31 March. Post-merger years only: the merger with HDFC Ltd took effect on 1 July 2023, so FY24 contains nine months of the merged entity and earlier years are not comparable.",
+ "years": {
+  "2024": {
+   "source": "FY2024-25 Annual Report, Standalone Balance Sheet and Profit and Loss Account (comparative), note 19.5; https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/pdf/annual-reports/2024-25/HDFC_Bank_Annual_Report_2024_25-310202.pdf",
+   "balance_sheet": {
+    "capital": 759.69,
+    "esop_outstanding": 2652.72,
+    "reserves": 436833.4,
+    "deposits": 2379786.28,
+    "borrowings": 662153.08,
+    "other_liabilities": 135437.93,
+    "total": 3617623.09,
+    "cash_rbi": 178683.22,
+    "bank_balances": 40464.2,
+    "investments": 702414.96,
+    "advances": 2484861.52,
+    "fixed_assets": 11398.99,
+    "other_assets": 199800.2
+   },
+   "profit_and_loss": {
+    "interest_earned": 258340.58,
+    "other_income": 49241.0,
+    "interest_expended": 149808.1,
+    "operating_expenses": 63386.02,
+    "provisions_and_contingencies": 33575.17,
+    "net_profit": 60812.28
+   },
+   "notes": {
+    "tax_current": 12968.4,
+    "tax_deferred": -2885.38,
+    "provision_npa": 10764.66,
+    "provision_npi": 10.15,
+    "provision_standard": 1146.05,
+    "floating_provision": 10900.0,
+    "other_provisions": 671.29,
+    "ofs_gain_hdbfs": 0.0,
+    "dividends_from_subsidiaries": 1332.39,
+    "cost_of_investment_in_subsidiaries": null,
+    "other_one_off_gains": 7341.42
+   },
+   "notes_source": "FY24 gain on sale of HDFC Credila (\u20b97,341.42 cr) and dividends from subsidiaries (\u20b91,332.39 cr): FY2024-25 Annual Report, standalone cash flow statement and Schedule 14."
+  },
+  "2025": {
+   "source": "FY2025-26 Integrated Annual Report, Standalone Balance Sheet (p.358) and Profit and Loss Account (p.359), notes 18.5, Schedule 8, Schedule 14; https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/pdf/annual-reports/2025-26/reports/HDFC_Bank_IR26.pdf",
+   "balance_sheet": {
+    "capital": 765.22,
+    "esop_outstanding": 3805.19,
+    "reserves": 496854.22,
+    "deposits": 2714714.9,
+    "borrowings": 547930.89,
+    "other_liabilities": 146128.52,
+    "total": 3910198.94,
+    "cash_rbi": 144355.03,
+    "bank_balances": 95215.64,
+    "investments": 836359.67,
+    "advances": 2619608.62,
+    "fixed_assets": 13655.4,
+    "other_assets": 201004.58
+   },
+   "profit_and_loss": {
+    "interest_earned": 300517.04,
+    "other_income": 45632.28,
+    "interest_expended": 177846.95,
+    "operating_expenses": 68174.88,
+    "provisions_and_contingencies": 32780.13,
+    "net_profit": 67347.36
+   },
+   "notes": {
+    "tax_current": 19485.15,
+    "tax_deferred": 1645.55,
+    "provision_npa": 12803.11,
+    "provision_npi": -87.81,
+    "provision_standard": 198.39,
+    "floating_provision": 0.0,
+    "other_provisions": -1264.26,
+    "ofs_gain_hdbfs": 0.0,
+    "dividends_from_subsidiaries": 2187.01,
+    "cost_of_investment_in_subsidiaries": 13899.32,
+    "other_one_off_gains": 0.0
+   }
+  },
+  "2026": {
+   "source": "FY2025-26 Integrated Annual Report, Standalone Balance Sheet (p.358) and Profit and Loss Account (p.359), notes 18.5, Schedule 8, Schedule 14; https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/pdf/annual-reports/2025-26/reports/HDFC_Bank_IR26.pdf",
+   "balance_sheet": {
+    "capital": 1539.34,
+    "esop_outstanding": 4545.11,
+    "reserves": 556816.46,
+    "deposits": 3105250.47,
+    "borrowings": 489394.64,
+    "other_liabilities": 207340.31,
+    "total": 4364886.33,
+    "cash_rbi": 200679.37,
+    "bank_balances": 97786.97,
+    "investments": 884201.47,
+    "advances": 2937166.27,
+    "fixed_assets": 14724.64,
+    "other_assets": 230327.61
+   },
+   "profit_and_loss": {
+    "interest_earned": 307522.07,
+    "other_income": 62532.57,
+    "interest_expended": 178836.04,
+    "operating_expenses": 72660.32,
+    "provisions_and_contingencies": 43886.98,
+    "net_profit": 74671.29
+   },
+   "notes": {
+    "tax_current": 22823.53,
+    "tax_deferred": -2326.13,
+    "provision_npa": 11404.74,
+    "provision_npi": 12.06,
+    "provision_standard": 754.45,
+    "floating_provision": 9000.0,
+    "other_provisions": 2218.34,
+    "ofs_gain_hdbfs": 9179.4,
+    "dividends_from_subsidiaries": 2242.21,
+    "cost_of_investment_in_subsidiaries": 13348.72,
+    "other_one_off_gains": 0.0
+   }
+  }
+ }
+}

@@ -1,0 +1,167 @@
+# CompThesis
+
+Equity research for Indian listed companies: annual reports in, an auditable financial model and valuation out, with
+a formula-driven Excel workbook, a PDF research report and a web app on top.
+
+![HDFC Bank page in the web app](docs/screenshot.png)
+
+| Company | Method | Price (22 Dec 2026) | Fair value | Rating |
+|---|---|---|---|---|
+| Asian Paints | Three-stage FCFF DCF | ₹2,485.00 | ₹886 | SELL |
+| Pidilite Industries | Three-stage FCFF DCF | ₹1,580.50 | ₹596 | SELL |
+| HDFC Bank | Residual income + sum of the parts | ₹864.70 | ₹611 | SELL |
+
+All three ratings come from an absolute valuation with a CAPM cost of equity, and they are sensitive to it. HDFC Bank,
+for example, looks cheap against peer banks on P/B and P/E; its report sets out both views.
+
+* **Traceable:** historical figures are transcribed from the annual reports and must add up to the reported totals, or the run stops.
+* **One engine:** the workbook, the report and the web app take their numbers from the same Python run, and the tests
+  recalculate the workbooks in LibreOffice to confirm they agree.
+* **AI is optional and never calculates:** a local model can word the analyst flags, nothing more.
+
+*Educational use only. Not investment advice; the author is not a SEBI-registered adviser or research analyst.*
+
+## Quick start
+
+```bash
+pip install -r requirements.txt    # Python 3.10+
+python -m compthesis run examples/demo_company.json --out out
+python -m pytest tests -q          # 68 tests; those needing LibreOffice or the source PDFs skip if absent
+```
+
+Research report (full PDF + one-page summary), built from the same engine run as the workbook:
+
+```bash
+pip install jinja2 matplotlib playwright   # uses headless Chromium
+python -m compthesis report data/asian_paints/project.json --out out
+```
+
+Narrative lives in `data/<company>/report_content.json` and pulls every figure from the model through
+`{{placeholders}}`; an unknown placeholder stops the build. The author field in `project.json` (`report.author`)
+is per user; when empty the cover reads "Prepared with CompThesis".
+
+`examples/demo_company.json` is **synthetic** (DemoCo). It exists to exercise the engine; it is not a real company.
+
+First real company: **Asian Paints** (`data/asian_paints/`), FY2022–FY2026 consolidated, sourced line by line from the
+annual reports. Run `python -m compthesis run data/asian_paints/project.json` (historicals are built from
+`reported.json` via `mapping.json` and must tie out to every reported total).
+
+Second company: **Pidilite Industries** (`data/pidilite/`), built with the same engine and no code changes, to prove
+the template. A new company needs `reported.json` (transcribed statements), `mapping.json` (line items to schema),
+`project.json` (drivers, valuation inputs, optional segments and peers), `market/` (prices, shareholding) and
+`report_content.json` (narrative with `{{placeholders}}`).
+
+## Web app (FastAPI + React/Vite)
+
+```bash
+pip install -r requirements.txt
+uvicorn api.app:app --port 8000          # serves the API and the built dashboard at http://127.0.0.1:8000
+# frontend development (hot reload, proxies /api to :8000):
+cd web && npm install && npm run dev      # http://localhost:5173
+```
+
+* **Companies:** every project in `data/` with its price, fair value, upside, rating and method, and how the values are worked out.
+* **Company page:** rating and valuation, KPIs (WACC, terminal growth, EV, what the price implies), a **what-if panel**
+  (revenue growth, COGS, WACC, terminal growth, return on new capital, fade years) recalculated live by the same engine
+  as the Excel model, value-vs-price chart and scenarios, revenue, margin and 12-month price charts, thesis, EV-to-equity
+  bridge, WACC × g sensitivity, model checks, a 10-year financial summary and downloads (Excel, report, one-pager).
+* **Extract from PDF:** upload a statements PDF or full annual report; see every extracted line with its page and
+  label, and the 13 internal checks.
+
+API: `GET /api/companies`, `GET /api/companies/{id}`, `POST /api/companies/{id}/revalue` (banks: `/revalue-bank`), `GET /api/companies/{id}/files/{model|report|onepager}`,
+`POST /api/extract`. Nothing the what-if panel does is saved.
+
+## Banks (residual-income engine)
+
+`compthesis/bank.py` values lenders on equity: book value plus the present value of profit above the cost of equity,
+a terminal premium from the justified P/B (ROE − g)/(Ke − g), and listed subsidiaries at market value less a
+holding-company discount. First bank: **HDFC Bank** (`data/hdfc_bank/`, standalone, post-merger FY24-FY26; one-off IPO
+gain, floating provisions and subsidiary dividends removed from the core trend). It appears in the web app with its
+own view (what-if panel for cost of equity, long-run ROE, growth, margin and credit cost; book-to-value build, sum of the
+parts, bank financials, Ke × ROE sensitivity, peers, assumptions).
+
+The same CLI commands work for banks (the project's `company.engine` is `"bank"`):
+
+```bash
+python -m compthesis run data/hdfc_bank/project.json --out out      # value + formula-driven Excel workbook
+python -m compthesis report data/hdfc_bank/project.json --out out   # 7-page report + one-pager (PDF)
+```
+
+The bank workbook (`compthesis/bank_excel.py`) has Reported → Assumptions → Model → Valuation → Sens → Peers → Checks sheets.
+Every forecast, residual-income, sum-of-the-parts and sensitivity cell is a formula; recalculated in LibreOffice it
+equals the Python engine (`tests/test_bank_excel.py`). The report (`compthesis/bank_report.py`) takes every number
+from the same model run.
+
+Peer banks (`data/hdfc_bank/peers.json`, `compthesis/bank_peers.py`): ICICI, Kotak and Axis on consolidated FY26
+P/B, P/E and ROE; HDFC Bank's value at peer-median multiples; and a cost-of-equity cross-check (CAPM Ke from each
+bank's own 3-year weekly beta, reproducible from the Yahoo price files in `market/peers/`, against the Ke each bank's
+P/B implies). They appear in the report (section 7), the workbook's Peers sheet and the web app.
+
+## Analyst flags and local-AI commentary
+
+`compthesis/commentary.py` scans the historical statements for movements an analyst would ask about (growth swings,
+margin shifts of 150+ bps, working-capital days moving 10+ days, cash conversion, capex spikes, reliance on other
+income, exceptional items, tax-rate swings, leverage changes). Every flag carries its figures. Optionally a **local**
+model served by Ollama (free, on your machine; `OLLAMA_HOST`, default `http://127.0.0.1:11434`) words the flags into a
+paragraph. It never calculates: if its text contains any number that is not in the flags, the text is discarded and
+the rule-based summary is shown. In the web app: "Unusual movements in the history" → "Word with local AI (Ollama)".
+
+## Annual-report extraction
+
+The annual-report PDFs are not in this repository; `data/SOURCES.md` lists where to download them.
+
+```bash
+python -m compthesis extract data/pidilite/sources/*.pdf --company "Pidilite Industries Limited" --out reported_draft.json
+python -m compthesis benchmark-extract data/asian_paints data/pidilite
+```
+
+Rule-based and deterministic (no AI): finds the consolidated balance sheet, P&L and cash flow statement in each PDF
+(two-page spreads and letter-spaced headings handled), reads current and prior year for every line, maps labels to
+reported keys with section-aware rules, and checks that assets and liabilities sum to their totals, PBT/PAT arithmetic
+holds and CFO + CFI + CFF equals the net change in cash. Each year comes from the most recent report presenting it.
+Against the 10 hand-transcribed company-years it matches **1,047 of 1,048 values** (the one difference is a line a later
+report re-presented). On six reports it had never seen (Dabur, Britannia, Titan, Birla NU, Balaji Phosphates and
+Pidilite's full annual report; crore and lakh units, whole-number and two-decimal formats) every internal check passes;
+see `docs/EXTRACTION_VALIDATION.md`. Note-level items (overdrafts netted in cash, term deposits, acceptances, restricted balances) are
+not extracted; `compthesis/templates/default_mapping.json` gives a first-cut mapping with a flagged reconciling term.
+
+## Input format
+
+One JSON file per company: `company`, `historical` (years + 25 standardised line items), optional `drivers`
+(forecast assumptions, 5 values each) and `valuation` (WACC inputs, terminal growth, price, shares).
+See `compthesis/schema.py` for the item list and sign conventions. Rules enforced:
+
+* Missing or null historical items are **rejected**, never estimated.
+* Balance sheet must balance and cash change must reconcile to the cash flow statement (tolerance 0.5 crore) or the run stops.
+* If `drivers` is omitted the engine derives mechanical defaults from history and says so loudly. Review them.
+
+## Layout
+
+| Path | Purpose |
+|---|---|
+| `compthesis/schema.py` | line items, loader, validation |
+| `compthesis/ratios.py` | historical drivers and ratio set |
+| `compthesis/forecast.py` | three-statement forecast, default drivers |
+| `compthesis/valuation.py` | WACC, FCFF DCF, terminal value, sensitivity, scenarios, rating |
+| `compthesis/excel.py` | live-formula workbook export |
+| `tests/` | hand-checkable unit tests + Excel-vs-Python reconciliation |
+| `docs/METHODOLOGY.md` | every formula and convention |
+
+## The Excel model
+
+Sheets: Cover, Assumptions, Model, DCF (three-stage), Scenarios, Ratios, Segments, Comps, Reported, Sens,
+Scn_Base/Bull/Bear, Checks.
+Blue = input, green = link to as-filed figures, black = formula. Change any blue cell and the forecast, DCF,
+scenarios, sensitivity grids and market-implied checks recalculate. `Assumptions!C3` flips the Model/DCF view
+between Base/Bull/Bear; the Scenarios sheet shows all three live with the probability-weighted value. Every
+forecast driver and valuation input has its written basis beside it. The test suite recalculates the workbook in
+LibreOffice and asserts it equals the Python engine to 1e-9.
+
+## Not built yet (next milestones)
+
+(Done since v0.1: real-company pipeline, segment build, three-stage DCF, comparable companies, live scenarios,
+equity research report and one-pager, second company (Pidilite), annual-report extraction, web app, analyst flags
+with optional local-AI wording, bank engine (HDFC Bank) with Excel workbook, report and one-pager.)
+
+Tuning the local-model prompt on your Ollama model, NBFCs and insurers, full models for peers,
+OCR for scanned reports, saving what-if cases from the web app.

@@ -1,0 +1,147 @@
+# CompThesis methodology (v0.4)
+
+Units: INR crore; per-share values in INR; shares in crore.
+
+## 1. Standardised statements
+`COGS` and `SG&A` exclude depreciation; D&A is a separate line. EBITDA = revenue - COGS - SG&A. EBIT = EBITDA - D&A.
+PBT = EBIT + other income - interest. Net income = PBT - tax. Capex and dividends are positive outflows.
+Net working capital = receivables + inventory + other current assets - payables - other current liabilities.
+Debt = short-term + long-term borrowings + lease liabilities (Ind AS 116 leases are treated as debt;
+right-of-use assets sit in net PP&E, and forecast capex should include right-of-use additions).
+Cash follows the cash flow statement definition of cash equivalents (e.g. liquid mutual funds), gross of overdrafts,
+which stay in short-term debt; the change in overdraft is booked in net borrowings so cash reconciles exactly.
+Treasury investments (other investments, bank balances, term deposits > 12 months) are a separate non-operating asset.
+Investments in associates, share of associates' profit, exceptional items and non-controlling interest are separate lines.
+
+## 2. Forecast (per year, using opening balances so there is no circularity)
+Revenue = prior x (1 + growth). When a segment build is supplied, growth is derived from it (Segments sheet):
+segment net sales grow by (1 + volume) x (1 + price/mix) - 1 (decorative) or a direct growth rate (other businesses);
+revenue from operations = total segment net sales x (1 + other operating revenue %). The base year is the last
+reported segment split (MD&A), which reconciles to reported net sales. COGS, SG&A = % of revenue. Depreciation = rate x opening net PP&E.
+Interest = rate x opening total debt (incl. leases). Other income = yield x opening (cash + treasury investments).
+Share of associates held at the last actual; dividends from associates = share x payout driver (cash, in other
+investing); the associates balance grows by share - dividends (the share is non-cash, removed from CFO).
+NCI share of profit = NI x last actual NCI/NI; NCI balance grows by that x (1 - payout). Goodwill held flat
+(depreciation applies to net PP&E excluding goodwill).
+Exceptional items forecast at zero. Treasury investments, leases, other non-current items and NCI held flat. Tax = max(0, PBT) x tax rate.
+Receivables = revenue x days / 365; inventory, payables = COGS x days / 365; other CA/CL = % revenue.
+Net PP&E = opening + capex - depreciation. Long-term debt = opening + net borrowing (short-term held flat).
+Dividends = max(0, NI) x payout. Equity = opening + NI - dividends. CFO = NI + D&A - share of associates - increase in NWC.
+**Cash = opening cash + net cash flow from the cash flow statement** (not a plug), so "assets = liabilities + equity"
+is a genuine test of the model.
+
+## 3. DCF (three-stage)
+Stage 1: explicit 5-year FCFF from the integrated model. Stage 2 (fade, `fade_years`, up to 15 live in Excel): growth
+fades linearly from the final explicit-year revenue growth to terminal growth; return on new invested capital (RONIC)
+fades linearly from the level implied by the final explicit year (growth / reinvestment rate, reinvestment rate =
+1 - FCFF/NOPAT) to the terminal RONIC; NOPAT_s = NOPAT_(s-1) x (1 + g_s); FCFF_s = NOPAT_s x (1 - g_s / RONIC_s).
+Stage 3: terminal value on NOPAT at the end of the fade (value-driver formula), discounted N + fade years.
+With fade_years = 0 the model is two-stage.
+
+FCFF = EBIT x (1 - tax) + D&A - capex - increase in NWC (tax on EBIT floored at zero). Other income excluded;
+cash enters via the equity bridge. Valuation date = last actual balance sheet date.
+WACC = We x Ke + Wd x Kd x (1 - t); Ke = Rf + beta x ERP; weights = market equity (price x shares) and book debt.
+Terminal value: value-driver formula NOPAT_N x (1 + g) x (1 - g / RONIC) / (WACC - g) when a return on new
+invested capital (RONIC) is given (terminal reinvestment = g / RONIC of NOPAT); otherwise Gordon on final FCFF,
+FCFF_N x (1 + g) / (WACC - g). Terminal growth should not exceed the risk-free rate used in the cost of equity.
+End-year discounting: FCFF_k / (1+WACC)^k, TV / (1+WACC)^N.
+Mid-year: FCFF_k / (1+WACC)^(k-0.5), TV / (1+WACC)^(N-0.5).
+EV = PV(FCFF) + PV(TV). Equity = EV - debt (incl. leases and acceptances) + cash + treasury investments
++ associates (book value, or dividend discount: next-year dividend from associates / (Ke - g))
+- non-controlling interest (book) - other debt-like items (e.g. put-option liabilities). Value per share at FY end = equity / shares.
+Roll-forward to the price date: value x (1 + Ke)^years - dividends per share paid since the FY end.
+Exit-multiple TV (EV/EBITDA x EBITDA_N, discounted N years) is a cross-check only.
+Rating: upside >= +15% BUY; <= -10% SELL; else HOLD (thresholds are inputs).
+Rating compares the rolled-forward value with the current price.
+
+## 4. Sensitivity and scenarios
+Grid: value per share for WACC and terminal growth +/- 1.0 pp in 0.5 pp steps, around the used values.
+Scenarios apply deltas to revenue growth (all years), COGS % (all years), WACC and terminal growth, then re-run the full
+model. Defaults: Base (p=50%), Bull (+2pp growth, -1pp COGS, -0.5pp WACC; p=25%), Bear (-3pp growth, +1.5pp COGS,
++1.0pp WACC, -0.5pp terminal growth; p=25%). These are placeholders: the analyst should set them per company.
+
+## 4b. Comparable companies
+Listed peers' FY consolidated results as filed plus a current price: EV/EBITDA, EV/Sales, P/E (normalised owners'
+profit: exceptional items added back at the statutory tax rate), P/B, EBITDA margin, ROE. Medians over included peers
+(a peer with one-off distortions is shown but excluded). The subject's value at peer-median multiples uses today's
+balance-sheet bridge. Peer 3-year betas give a beta cross-check (Blume-adjusted).
+
+## 5. Market-implied checks and cross-checks
+Live in the workbook: market EV/EBITDA and P/E (owners' profit), DCF EV/EBITDA, the terminal growth implied by the
+current price is engine-computed (bisection on the full three-stage model), and a WACC x exit-multiple grid is live. Engine-computed (static,
+flagged stale by a check when inputs change): revenue-growth x COGS grid (each cell a full model re-run), implied WACC,
+implied 10-year revenue CAGR.
+
+## 5b. Automatic warnings
+Value beyond the explicit forecast (fade + terminal) > 75% of EV; final-year capex < depreciation; final-year growth < terminal growth; terminal growth > 6%;
+terminal growth above the risk-free rate; RONIC below WACC; negative FCFF; negative cash or long-term debt in the
+forecast or any scenario. Every check is wrapped so a broken formula counts as an ERROR.
+
+## 6. Known simplifications
+Segment build covers revenue only (margins are consolidated); NCI at book value; peers on trailing multiples only;
+interest on opening balances; short-term debt and leases held flat; effective tax rate rather than a cash-tax schedule;
+Ke not flexed with the scenario WACC delta (roll-forward and associates use base Ke). Each is a candidate for a later milestone.
+
+## 7. Real-company data pipeline (example: data/asian_paints)
+1. `reported.json`: every reported line transcribed verbatim from the audited consolidated statements, with the source
+   report, statement and page for each year.
+2. `mapping.json`: declarative map from reported lines to the standard schema plus tie-outs to every reported total
+   (total assets, total equity & liabilities, total equity, EBITDA, PBT, PAT, owners' PAT, PAT attribution,
+   CFO+CFI+CFF). The same spec drives the Python loader (any mismatch stops the run) and the Excel 'Reported' sheet,
+   where the Model's actual columns are formulas on the as-filed cells.
+3. The engine then re-validates: balance sheet balances, cash reconciles to the cash flow statement every year.
+4. `project.json`: historical items + forecast drivers + valuation inputs, with a written reason for every assumption.
+
+## 8. Validation
+* 42 automated tests: hand-checkable maths, forecast integrity, and the workbook recalculated in LibreOffice matching
+  the Python engine to 1e-9 on every model row, DCF output, sensitivity and exit grid, scenario sheet and implied metric.
+* Independent audit (fresh reviewer, Dec 2026): all 383 transcribed figures matched the filings; findings fixed in v0.3.
+* Second independent audit (v0.4): see data/asian_paints/VALUATION_NOTE.md.
+
+
+## Extraction (v0.7)
+
+`compthesis/extract.py` turns consolidated-statement PDFs into a draft `reported.json`:
+
+1. **Text layer:** poppler `pdftotext -layout`, page by page; landscape spreads are split into halves.
+2. **Statement detection:** a page (half) is a statement if a heading line, with spaces removed, reads "consolidated
+   balance sheet / statement of profit and loss / statement of cash flows" and it carries at least 8 two-amount lines;
+   continuation pages follow ("Contd.", "Continued").
+3. **Line parsing:** a line is `label  [note]  current  prior`; amounts need two decimals; `(x)` is negative and `-` is
+   zero. A numbers-only line takes its label from the line above.
+4. **Label rules:** regular expressions per key, gated by section (non-current/current assets and liabilities; operating,
+   investing and financing in the cash flow, which advance when each subtotal is read). Dividends paid lines are summed;
+   long- and short-term borrowing lines are summed (proceeds and repayments).
+5. **Normalisation:** exceptional items are re-signed as a charge from the difference between profit before exceptional
+   items and PBT; lines not presented are written as explicit zeros and listed in the source note.
+6. **Checks:** assets and equity + liabilities sum to their printed totals, PBT and PAT arithmetic, PAT = owners + NCI,
+   CFO + CFI + CFF = net change in cash, for both years in each report.
+7. **Benchmark:** `compthesis/extract_eval.py` compares every extracted value with the hand-transcribed files
+   (Asian Paints and Pidilite, FY2022-FY2026): 1,047 of 1,048 match to ₹0.01 crore. A draft built from Pidilite's four
+   PDFs with the default mapping reproduces the hand model's revenue, EBITDA, net income, cash, equity, CFO, capex, debt
+   and total assets exactly.
+
+Generalisation: on six reports never hand-entered, all 13 internal checks pass for each (docs/EXTRACTION_VALIDATION.md).
+Units are detected from the statement header (lakh and million converted to crore); whole-number statements are
+supported; a missing total-tax line is derived from its components; continuation pages are followed until the
+statement's closing line.
+
+Limits: text-layer PDFs only (no OCR for scanned reports); note-level reclassifications stay manual; the label rules
+cover Ind AS Schedule III statements and need extending for banks and NBFCs.
+
+
+## Banks (v0.8)
+
+Residual income on standalone book value, `compthesis/bank.py`:
+
+* **Forecast:** advances grow at a driver rate; other interest-earning assets keep their ratio to advances; fixed and
+  other assets keep their share of total assets; deposits grow at their own rate; other liabilities keep their share;
+  equity = opening + profit − dividends; borrowings balance the sheet (negative borrowings raise a warning).
+  NII = NIM × average interest-earning assets; core other income = ratio × average assets; opex = cost-to-income ×
+  total income; credit provisions = credit cost × average advances; tax on PBT.
+* **Value:** BV0 (excluding investments in subsidiaries at cost) + Σ (PAT_t − Ke × BV_{t−1}) / (1 + Ke)^t +
+  BV_N × [(ROE_LR − g)/(Ke − g) − 1] / (1 + Ke)^N, plus subsidiaries at attributable market value (book for unlisted)
+  less a holding-company discount; rolled forward to the price date less dividends paid since.
+* **Cross-checks:** price-implied long-run ROE (bisection), Ke × ROE sensitivity, P/B at price vs justified P/B.
+* **Data rules:** statements must add up (balance sheet to its total, P&L to net profit); one-off gains, floating
+  provisions and subsidiary dividends are excluded from the core ratios that drive the forecast.

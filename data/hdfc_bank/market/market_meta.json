@@ -1,0 +1,13 @@
+{
+ "source": "Yahoo Finance chart API (HDFCBANK.NS, HDFCLIFE.NS, HDFCAMC.NS, HDBFS.NS and ^NSEI), daily closes adjusted for the 2025 bonus issues, retrieved 23 Dec 2026.",
+ "fifty_two_week_high": 1006.4,
+ "fifty_two_week_low": 669.2,
+ "shareholding": {
+  "promoters": 0.0,
+  "fii": 0.394,
+  "dii": 0.4363,
+  "public": 0.1697,
+  "others": 0.0,
+  "source": "Upstox shareholding page (Sep 2026 quarter, NSE data), retrieved 23 Dec 2026; DII = mutual funds 31.88% + other DII 11.75%. HDFC Bank has no promoter."
+ }
+}

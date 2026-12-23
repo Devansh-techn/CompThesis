@@ -1,0 +1,169 @@
+{
+ "title": "Asian Paints Limited",
+ "subtitle": "Great franchise, demanding price",
+ "sector": "Paints and coatings",
+ "nse": "ASIANPAINT",
+ "bse": "500820",
+ "headline": "The business is recovering, but the share price assumes far more than a decade of strong growth. Our three-stage DCF gives {{target}} per share and peer multiples give {{peer_val_ev}}-{{peer_val_pe}}, both well below the {{price}} price.",
+ "thesis": [
+  {
+   "title": "A strong franchise facing a structurally costlier market",
+   "text": "Asian Paints remains India's largest paint company, with decorative and home décor at {{deco_share}} of FY26 net sales and a higher EBITDA margin and ROE than Berger, Kansai Nerolac or Indigo. Competition has raised the cost of growth. SG&A rose from {{sga_fy22}} of revenue in FY22 to {{sga_fy26}} in FY26 as Birla Opus (launched February 2024 with a stated ₹10,000 crore investment) pushed dealer incentives, free tinting machines and longer credit. Industry estimates put Asian Paints' share at 47% in FY25, down from 51%."
+  },
+  {
+   "title": "Recovery is real, but price-led and margin-dilutive",
+   "text": "H1 FY27 decorative India volume grew 7.7% and value 15.6%; consolidated net sales grew 17.4%. Much of the value growth came from ~12% of price increases taken to offset raw-material inflation, and Q2 FY27 PBDIT margin fell 202 bps to 15.6%. We model FY27 revenue growth of {{rev_g_fy27}} and an EBITDA margin of {{ebitda_m_fy27}}, recovering to {{ebitda_m_fy31}} by FY31."
+  },
+  {
+   "title": "The price implies growth the business has not shown in years",
+   "text": "At {{price}}, the stock trades at {{ap_ev_ebitda_ttm}} FY26 EV/EBITDA and {{ap_pe_ttm}} FY26 P/E, premiums of {{prem_ev}} and {{prem_pe}} to the peer median. Holding our margins, the price needs ~{{implied_cagr}} revenue growth a year for ten years, a {{implied_wacc}} cost of capital, or {{implied_g}} growth forever. FY22-FY26 revenue grew {{rev_cagr_fy22_26}} a year."
+  },
+  {
+   "title": "Cash-rich and backward-integrating, which limits the downside",
+   "text": "The company held {{net_cash_fy26}} crore of net cash and treasury investments at March 2026, generated {{cfo_fy26}} crore of operating cash flow in FY26 and pays out most of its profit. Phase 1 of the VAM-VAE project (150,000 tonnes a year of VAE) came on stream in Q2 FY27, with total project capex of ₹3,250 crore. These strengths support the franchise but do not close the valuation gap."
+  }
+ ],
+ "company": [
+  "Asian Paints, operating since 1942, makes and sells decorative paints, waterproofing, adhesives and home décor products in India, and industrial coatings through its subsidiary Asian Paints PPG (protective and powder coatings) and its 50% joint venture PPG Asian Paints (automotive coatings, equity-accounted). It operates in 13 countries outside India.",
+  "Decorative and home décor is the core: {{deco_sales}} crore of FY26 net sales ({{deco_share}}), followed by international ({{intl_sales}} crore, {{intl_share}}) and industrial ({{ind_sales}} crore, {{ind_share}}). Home décor (kitchens, bath fittings, lighting, furnishings, uPVC windows) is a small extension of the paint brand.",
+  "The moat is distribution and supply chain. The company reports more than 169,000 retail touchpoints, served from eight decorative plants with about 2.29 million kilolitres of annual capacity. Backward integration into VAM-VAE emulsions is meant to protect gross margin from raw-material swings."
+ ],
+ "industry": [
+  "India's paint market is estimated at about ₹80,000 crore, with per-capita consumption of 4-5 kg against 15-25 kg in developed markets. That gap is why long-run volume growth is attractive. Housing, repainting cycles, rural income and premiumisation drive demand; crude-linked raw materials (monomers, solvents, titanium dioxide) drive cost.",
+  "The industry was a stable oligopoly until 2024. Birla Opus entered with six plants, more than 45,000 tinting machines placed across about 50,000 dealer outlets within a year, and dealer terms well above the incumbents': extra product at the same price, longer credit and higher margins. Industry estimates put its FY25 share at about 7% and its target at ₹10,000 crore of revenue by FY28. JSW's acquisition of Akzo Nobel India (now JSW Dulux) adds a second well-funded challenger.",
+  "Asian Paints has responded with more brand spend, faster launches, regional campaigns and dealer support. That shows up as SG&A rising from {{sga_fy22}} to {{sga_fy26}} of revenue between FY22 and FY26. Volumes have recovered, but the margin cost of defending share is likely to persist while new entrants buy distribution."
+ ],
+ "financials": [
+  "Revenue grew from {{rev_fy22}} crore in FY22 to {{rev_fy26}} crore in FY26, a {{rev_cagr_fy22_26}} CAGR. Growth was front-loaded: FY23 +18.5% on price increases, then FY24 +2.9%, FY25 -4.5% as prices were cut and competition intensified, and FY26 +4.9%.",
+  "Gross margin expanded from {{gm_fy22}} to {{gm_fy26}} as raw materials eased, but rising SG&A absorbed much of it, so EBITDA margin (excluding other income) moved from {{ebitda_m_fy22}} to {{ebitda_m_fy26}}. ROE was {{roe_fy26}} and ROCE {{roce_fy26}} in FY26, still excellent but below the FY24 peak.",
+  "Cash generation is strong and volatile with working capital: operating cash flow was {{cfo_fy26}} crore in FY26 against {{cfo_fy25}} crore in FY25, helped by an inventory release. Capex peaked in FY24 at {{capex_fy24}} crore with the plant and VAM-VAE build-out. The balance sheet carries {{net_cash_fy26}} crore of net cash and treasury investments after leases and borrowings."
+ ],
+ "forecast_intro": "Revenue is built by business. Decorative and home décor grows by volume times price/mix: FY27 volume 7.5% and price/mix 8.5% (the H1 price increases apply fully in H2), then volume fading to 6% and price/mix 1.5%. International grows 20% in FY27 (Q2 +30%) then 8-10%. Industrial grows 22% then 10-12%. COGS rises to 58.0% of revenue in FY27 on raw-material inflation before easing to 56.8%. SG&A eases from 24.5% to 23.8% with operating leverage. Working capital, capex (including new right-of-use assets), tax and payout assumptions are set near recent actuals; each has a written basis in the model.",
+ "valuation_intro": "We value the operating business with a three-stage FCFF DCF: five explicit years from the integrated three-statement model, a ten-year fade in which growth falls from FY31's {{g_start}} to {{g}} and the return on new capital falls from ~{{ronic_start}} to {{ronic}}, and a terminal value that sizes reinvestment to growth. The cost of equity is {{ke}} (rupee riskless rate {{rf}}, beta {{beta}}, equity risk premium {{erp}}); WACC is {{wacc}}. Associates are valued by dividend discount and the value is rolled forward from 31 March 2026 to the price date, net of dividends paid since.",
+ "risks_upside": [
+  "Faster volume recovery and price retention if Birla Opus slows its expansion or rationalises dealer terms after reaching scale.",
+  "Raw-material deflation (crude, TiO2) that restores gross margin faster than modelled.",
+  "The premium multiple persists: the stock has traded far above DCF value for many years, so a SELL on value can be early.",
+  "Backward integration and premiumisation lift margins above our {{ebitda_m_fy31}} FY31 EBITDA margin assumption."
+ ],
+ "risks_downside": [
+  "A prolonged price war: higher dealer incentives, discounts and advertising, or market-share losses to Birla Opus and JSW Dulux.",
+  "Another raw-material spike with incomplete pass-through, as in Q2 FY27.",
+  "Slower housing and repainting demand, or weak rural incomes.",
+  "Currency and geopolitical risk in international markets (Middle East, South Asia).",
+  "Execution risk on the ₹3,250 crore VAM-VAE project and on the home décor businesses."
+ ],
+ "monitorables": [
+  "Decorative volume growth versus value growth each quarter (pricing versus mix).",
+  "Gross margin and the gap between price increases and raw-material inflation.",
+  "SG&A as a share of revenue: is the cost of defending share peaking?",
+  "Dealer and retail touchpoint additions; any market-share data from industry trackers.",
+  "Birla Opus progress towards its FY28 revenue target and any change in its dealer terms.",
+  "Progress on VAM-VAE Phase 2 (100,000 tonnes of VAM), which the company says will bring the larger margin benefit."
+ ],
+ "quarterly_volume": {
+  "labels": [
+   "Q1 FY25",
+   "Q2 FY25",
+   "Q3 FY25",
+   "Q4 FY25",
+   "Q1 FY26",
+   "Q2 FY26",
+   "Q3 FY26",
+   "Q4 FY26",
+   "Q1 FY27",
+   "Q2 FY27"
+  ],
+  "values": [
+   0.071,
+   -0.005,
+   0.016,
+   0.018,
+   0.039,
+   0.109,
+   0.079,
+   0.124,
+   0.09,
+   0.064
+  ],
+  "source": "Asian Paints Q2 FY27 investor presentation (29 Oct 2026), slide 14",
+  "title": "Decorative India volume growth by quarter"
+ },
+ "sources": [
+  "Asian Paints Integrated Annual Reports FY2022-23 to FY2025-26: audited consolidated financial statements and notes; FY2025-26 Management Discussion and Analysis (business-wise revenue).",
+  "Asian Paints Q2 FY27 investor presentation, filed with BSE and NSE on 29 Oct 2026 (volume and value growth, H1 FY27 financials, VAM-VAE project).",
+  "Peer FY26 audited consolidated results as filed with the exchanges: Berger Paints India, Kansai Nerolac Paints, Indigo Paints, JSW Dulux.",
+  "Market data: Yahoo Finance (NSE daily closes to 22 Dec 2026); shareholding (Sep 2026) from INDmoney; betas from Trendlyne and INDmoney.",
+  "Cost of capital: 10-year G-sec yield (Trading Economics, 22 Dec 2026); India default spread and equity risk premium (Damodaran, January 2026).",
+  "Industry context: Outlook Business, 'How Birla Opus broke into India's paints industry' (Dec 2025), citing industry and analyst estimates; company presentation data on distribution and capacity as reported by Multibagg (Nov 2026).",
+  "Model: CompThesis three-statement model and valuation workbook for Asian Paints (v0.4), independently audited twice."
+ ],
+ "disclaimer": "This report was prepared with CompThesis for educational and informational purposes only. It is not investment advice or a recommendation to buy, sell or hold any security, and the author is not a SEBI-registered investment adviser or research analyst. Figures come from public filings and sources believed to be reliable, but their accuracy and completeness are not guaranteed. Forecasts and valuations depend on assumptions that may prove wrong. Readers should do their own research and consult a registered adviser before making investment decisions.",
+ "short_name": "Asian Paints",
+ "segment_keys": {
+  "deco": "Decorative & home décor (India)",
+  "intl": "International",
+  "ind": "Industrial"
+ },
+ "segment_labels": {
+  "Decorative & home décor (India)": "Decorative & home décor"
+ },
+ "peer_labels": {
+  "Berger Paints India": "Berger",
+  "Kansai Nerolac Paints": "Kansai Nerolac",
+  "Indigo Paints": "Indigo",
+  "JSW Dulux (formerly Akzo Nobel India)": "JSW Dulux"
+ },
+ "shareholding_label": "September 2026",
+ "facts": [
+  [
+   "Founded",
+   "1942"
+  ],
+  [
+   "Countries (outside India)",
+   "13"
+  ],
+  [
+   "Retail touchpoints (India)",
+   "169,000+"
+  ],
+  [
+   "Decorative plants (India)",
+   "8"
+  ],
+  [
+   "Decorative capacity",
+   "~2.29 mn KL a year"
+  ],
+  [
+   "VAE capacity (on stream Q2 FY27)",
+   "150,000 t a year"
+  ],
+  [
+   "VAM-VAE project capex",
+   "₹3,250 cr"
+  ],
+  [
+   "Associate",
+   "PPG Asian Paints (50%)"
+  ]
+ ],
+ "facts_source": "Sources: annual report; Q2 FY27 investor presentation; distribution and capacity from the company presentation as reported by Multibagg (Nov 2026).",
+ "peer_chart_note": "Prices at 22 Dec 2026. JSW Dulux is shown but excluded from the median (one-off FY26 gain, change of control).",
+ "peer_table_note": "With three included peers the median is a single company (Indigo), so the range matters. Berger's leases are not in its exchange filing, which understates its EV.",
+ "peer_range_note": "Peer ranges use min-max multiples of Berger, Kansai Nerolac, Indigo.",
+ "onepager_sources": "company filings (FY22-FY26 annual reports, Q2 FY27 presentation), peer exchange filings, Yahoo Finance, INDmoney, Damodaran, Trading Economics.",
+ "ratio_note": "Bank-financed acceptances are debt; treasury investments include long-dated bank deposits.",
+ "segment_note": "FY25-FY26 segment net sales from the FY26 MD&A. Revenue from operations adds other operating revenue (0.19% of net sales).",
+ "recent_title": "Recent performance: H1 FY27",
+ "recent": [
+  "H1 FY27 consolidated net sales grew 17.4% to ₹20,475 crore and PBDIT grew 19.1% to ₹3,726 crore (margin 18.2%, +26 bps). Q2 was weaker on margin: net sales grew 16.9% but PBDIT only 3.6%, and the margin fell 202 bps to 15.6% as higher-cost inventory flowed through after steep raw-material inflation in Q1.",
+  "Decorative India volume grew 7.7% in H1 (6.4% in Q2) and value 15.6% (14.5% in Q2), helped by ~12% of price increases. Industrial momentum continued (Asian Paints PPG revenue +28% in Q2) and international revenue grew 30% (23.7% in constant currency). Phase 1 of the VAM-VAE plant (150,000 tonnes of VAE a year) came on stream."
+ ],
+ "recent_source": "Source: Q2 FY27 investor presentation (29 Oct 2026). PBDIT includes other income (company definition).",
+ "industry_source": "Industry size, per-capita consumption, market shares and Birla Opus figures are industry and analyst estimates reported by Outlook Business (Dec 2025); they are not company disclosures.",
+ "shareholding_provider": "INDmoney",
+ "mix_source": "Source: FY2025-26 annual report, Management Discussion and Analysis.",
+ "audit_note": "The model was audited independently twice."
+}

@@ -1,0 +1,13 @@
+{
+ "source": "Yahoo Finance chart API (query1.finance.yahoo.com/v8/finance/chart/PIDILITIND.NS and ^NSEI), daily closes adjusted for the September 2025 1:1 bonus, retrieved 23 Dec 2026.",
+ "fifty_two_week_high": 1707.5,
+ "fifty_two_week_low": 1259.0,
+ "shareholding": {
+  "promoters": 0.6918,
+  "fii": 0.1242,
+  "dii": 0.0921,
+  "public": 0.0919,
+  "others": 0.0,
+  "source": "Upstox shareholding (Sep 2026 quarter), retrieved 23 Dec 2026; DII = mutual funds 3.92% + other DII 5.29%."
+ }
+}

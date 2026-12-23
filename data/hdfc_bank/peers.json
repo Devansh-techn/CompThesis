@@ -1,0 +1,16 @@
+{
+ "basis": "Consolidated FY2026 (year to 31 March 2026). Net worth = equity capital + reserves and surplus (incl. employee stock options outstanding), excluding minority interest. Profit = consolidated profit attributable to the group where the bank discloses it (HDFC Bank, ICICI Bank), otherwise consolidated net profit as compiled by Screener (Kotak, Axis; their listed-subsidiary minorities are small). Market capitalisation = NSE close on 22 Dec 2026 x shares implied by paid-up capital at 31 March 2026.",
+ "price_date": "2026-12-22",
+ "beta_method": "Own regression of Friday-close weekly returns against the Nifty 50, 3 years to 22 Dec 2026, Blume-adjusted (0.67 x raw + 0.33); Yahoo Finance daily closes (split-adjusted) in market/peers/.",
+ "subject": "HDFCBANK",
+ "banks": [
+  {"ticker": "HDFCBANK", "name": "HDFC Bank", "price": 864.70, "shares": 1539.34, "pat": 76025.97, "nw": 586059.47, "nw_prev": 521789.39,
+   "beta": 1.046, "gnpa": 0.0111, "source": "FY2025-26 Integrated Annual Report: consolidated balance sheet (capital 1,539.34; ESOP 4,545.11; reserves 579,975.02; FY25 765.22 / 3,805.19 / 517,218.98) and consolidated profit attributable to the group 76,025.97. GNPA at Sep 2026 (Q2 FY27)."},
+  {"ticker": "ICICIBANK", "name": "ICICI Bank", "price": 1620.00, "shares": 716.0, "pat": 54208, "nw": 363060, "nw_prev": 313906,
+   "beta": 1.018, "gnpa": 0.0140, "source": "ICICI Bank Q4 FY26 press release (consolidated PAT 54,208; standalone capital 1,432 cr at ₹2 face value = 716 cr shares; GNPA 1.40% at Mar 2026); consolidated capital + reserves from Screener (1,432 + 361,628; FY25 1,425 + 312,481)."},
+  {"ticker": "KOTAKBANK", "name": "Kotak Mahindra Bank", "price": 514.25, "shares": 994.65, "pat": 19288, "nw": 181226, "nw_prev": 157489,
+   "beta": 0.813, "gnpa": 0.0120, "source": "Kotak FY26 audited results (standalone capital ₹994.65 cr at ₹1 face value after the Jan 2026 5:1 split; consolidated PAT 19,287.89; GNPA 1.20%); consolidated capital + reserves from Screener (995 + 180,231; FY25 994 + 156,495). FY25 consolidated profit included a one-off gain, so FY26 ROE is below FY25."},
+  {"ticker": "AXISBANK", "name": "Axis Bank", "price": 1395.00, "shares": 311.0, "pat": 26548, "nw": 215036, "nw_prev": 187235,
+   "beta": 1.129, "gnpa": 0.0123, "source": "Axis Bank Q4 FY26 results page (GNPA 1.23%; standalone shareholders' funds 2,04,194, BVPS ₹657 => ~311 cr shares); consolidated net profit and capital + reserves from Screener (26,548; 622 + 214,414; FY25 619 + 186,616)."}
+ ]
+}

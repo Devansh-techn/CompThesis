@@ -1,0 +1,291 @@
+{
+ "company": {
+  "name": "Asian Paints Limited",
+  "ticker": "ASIANPAINT",
+  "currency": "INR",
+  "unit": "crore",
+  "source_notes": "Consolidated Ind AS statements FY2022-FY2026 from company annual reports; see data/asian_paints/reported.json for line-by-line sources."
+ },
+ "historical": {
+  "from_reported": {
+   "reported": "reported.json",
+   "mapping": "mapping.json"
+  }
+ },
+ "drivers": {
+  "revenue_growth": [
+   0.12,
+   0.09,
+   0.09,
+   0.085,
+   0.08
+  ],
+  "cogs_pct": [
+   0.58,
+   0.575,
+   0.57,
+   0.568,
+   0.568
+  ],
+  "sga_pct": [
+   0.245,
+   0.243,
+   0.241,
+   0.239,
+   0.238
+  ],
+  "dep_rate": [
+   0.12,
+   0.12,
+   0.12,
+   0.12,
+   0.12
+  ],
+  "capex_pct": [
+   0.055,
+   0.055,
+   0.05,
+   0.05,
+   0.05
+  ],
+  "receivable_days": [
+   46,
+   46,
+   46,
+   46,
+   46
+  ],
+  "inventory_days": [
+   106,
+   106,
+   106,
+   106,
+   106
+  ],
+  "payable_days": [
+   67,
+   67,
+   67,
+   67,
+   67
+  ],
+  "other_ca_pct": [
+   0.038,
+   0.038,
+   0.038,
+   0.038,
+   0.038
+  ],
+  "other_cl_pct": [
+   0.108,
+   0.108,
+   0.108,
+   0.108,
+   0.108
+  ],
+  "tax_rate": [
+   0.26,
+   0.26,
+   0.26,
+   0.26,
+   0.26
+  ],
+  "interest_rate": [
+   0.075,
+   0.075,
+   0.075,
+   0.075,
+   0.075
+  ],
+  "cash_yield": [
+   0.075,
+   0.075,
+   0.075,
+   0.075,
+   0.075
+  ],
+  "payout": [
+   0.65,
+   0.65,
+   0.65,
+   0.65,
+   0.65
+  ],
+  "net_borrowing": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "associates_payout": [
+   0.7,
+   0.7,
+   0.7,
+   0.7,
+   0.7
+  ]
+ },
+ "valuation": {
+  "risk_free_rate": 0.0542,
+  "beta": 0.87,
+  "equity_risk_premium": 0.0708,
+  "pre_tax_cost_of_debt": 0.075,
+  "terminal_growth": 0.05,
+  "price": 2485.0,
+  "shares": 95.8791,
+  "mid_year": true,
+  "exit_multiple": 35.0,
+  "roll_forward_years": 0.7288,
+  "dividends_since_valuation_date": 28.75,
+  "ronic": 0.2,
+  "associates_method": "ddm",
+  "other_debt_like": 76.68,
+  "fade_years": 10
+ },
+ "assumption_notes": {
+  "revenue_growth": "Derived from the segment build (Segments sheet): decorative & home d\u00e9cor volume x price/mix, international and industrial growth. Other operating revenue 0.19% of net sales (FY26 actual 0.19%).",
+  "cogs_pct": "FY27 58.0% on raw material inflation (Q2 FY27 PBDIT margin 15.6%, down 202 bps YoY), easing to 56.8% by FY30 as price increases catch up. FY24-FY26 actual 56.2-57.6%.",
+  "sga_pct": "24.5% falling to 23.8% on operating leverage. FY26 actual 25.0%, up from 20.6% in FY22 on competition and brand spend.",
+  "dep_rate": "12.0% of opening net PP&E (incl. right-of-use assets and CWIP, excl. goodwill which is held separately): FY24-FY26 actual 13.0% / 10.9% / 12.0%.",
+  "capex_pct": "Economic capex incl. right-of-use additions (leases treated as debt, held flat): cash capex 4.2% + lease additions 1.5% of revenue in FY26; 5.5% then 5.0% after the FY24-FY26 plant build-out.",
+  "receivable_days": "46 days: FY25-FY26 actual 46.5 / 45.8.",
+  "inventory_days": "106 days on COGS: in line with FY24 (107.6) and FY26 (104.8); FY25's 125.7 was a one-off build. Keeps the FY27 working-capital step-up from being an artefact of resetting drivers.",
+  "payable_days": "67 days on COGS excluding bank-financed acceptances (reclassified to debt): FY24-FY26 actual 65.5 / 64.1 / 70.5.",
+  "other_ca_pct": "3.8% of revenue: FY24-FY26 actual 3.6-3.9% (restricted bank balances included).",
+  "other_cl_pct": "10.8% of revenue: FY26 11.0%, FY25 10.0%; rising trend, held near the latest level.",
+  "tax_rate": "26% vs 26.8% FY26 effective (inflated by exceptional items) and 24.4-27.3% range.",
+  "interest_rate": "7.5% on opening debt incl. lease liabilities and acceptances: FY26 actual 7.2%, FY23-FY26 range 7.2-9.2%.",
+  "cash_yield": "7.5% on cash + treasury investments. Treasury-only income (interest 180.93 + dividends 2.13 + FVTPL gains 286.50) / opening treasury ~6,071 = 7.7% in FY26; total other income also holds non-treasury items, excluded from FCFF.",
+  "payout": "65% (5-year range 46-85%, average ~58%).",
+  "net_borrowing": "Zero: no stated plan to change borrowings; leases held flat with new right-of-use spend inside capex.",
+  "risk_free_rate": "10Y G-sec 7.29% (22 Dec 2026, Trading Economics) less India default spread 1.87% (Damodaran, Jan 2026) = 5.42% rupee riskless rate, consistent with Damodaran ERP.",
+  "beta": "0.87: 3-year beta 0.80 (Trendlyne) Blume-adjusted (0.67 x 0.80 + 0.33 = 0.87); 1-year 1.0, LTM 0.98 cross-checks.",
+  "equity_risk_premium": "7.08% India total ERP (Damodaran, updated 5 Jan 2026).",
+  "pre_tax_cost_of_debt": "7.5%: FY26 finance cost / opening debt incl. leases and acceptances = 7.2%; debt is ~1.6% of capital so WACC is insensitive to it.",
+  "terminal_growth": "5.0% nominal INR: kept below the 5.42% riskless rupee rate used in the cost of equity (a growth rate above the riskless rate is inconsistent with that framework).",
+  "price": "NSE close Rs 2,485.00 on 22 Dec 2026 (Yahoo Finance quote; prior close Rs 2,550.00 on 21 Dec per Trendlyne / INDmoney).",
+  "shares": "95.879 crore diluted shares: FY26 weighted average for diluted EPS (95,87,91,026), i.e. 95.92 crore issued less ESOP-trust treasury shares plus employee options (FY26 consolidated EPS note).",
+  "mid_year": "On: cash flows arrive through the year.",
+  "exit_multiple": "35x EV/EBITDA = today's trailing market multiple. Circular by design: shows the value if the current premium multiple persists to FY31; not an independent valuation.",
+  "roll_forward": "Valuation date 31 Mar 2026 rolled 266 days to 22 Dec 2026 at cost of equity; less FY26 final dividend Rs 23 (record 23 Jun 2026) and FY27 interim Rs 5.75 (record 4 Nov 2026).",
+  "scenarios": "Bull: +2pp growth, -1pp COGS, -0.5pp WACC. Bear: -3pp growth, +1.5pp COGS, +1pp WACC, -0.5pp terminal growth. Bear is wider than Bull: competition (Birla Opus) and raw-material risk skew downside. Weights 50/25/25.",
+  "associates_payout": "70% of the associates' profit received as dividends (PPG Asian Paints JV): FY26 actual 69.8% (115.50 / 165.59), FY24-FY25 81-82%.",
+  "ronic": "20% return on new invested capital in perpetuity: FY31 ROIC is ~31% and WACC ~11.4%; competition (e.g. Birla Opus) is assumed to fade returns on new investment to well above WACC but below today's ROIC. Sets terminal reinvestment = g / RONIC of NOPAT (25%).",
+  "associates_method": "Associates (mainly the 50% PPG Asian Paints JV) valued by dividend discount: next-year dividend / (Ke - g), not book value (book is ~4x earnings).",
+  "other_debt_like": "76.68 cr: gross obligation to buy further stakes in subsidiaries (FY26 Note 18), a debt-like claim deducted in the bridge.",
+  "fade_years": "Three-stage DCF: 10-year fade after the 5-year forecast. Growth fades linearly from the FY31 rate to terminal growth; return on new capital fades from the FY31 implied level (growth / reinvestment rate) to the terminal 20%.",
+  "other_income": "Other income is excluded from FCFF. FY26 other income of 723.80 includes 237.36 of 'others', which the company classifies under 'other non-operating income' (Note 24); treasury income is captured via the 7.5% yield on cash and investments, and treasury assets are added in the bridge."
+ },
+ "scenarios": [
+  {
+   "name": "Base",
+   "growth_delta": 0.0,
+   "cogs_delta": 0.0,
+   "wacc_delta": 0.0,
+   "tg_delta": 0.0,
+   "probability": 0.5
+  },
+  {
+   "name": "Bull",
+   "growth_delta": 0.02,
+   "cogs_delta": -0.01,
+   "wacc_delta": -0.005,
+   "tg_delta": 0.0,
+   "probability": 0.25
+  },
+  {
+   "name": "Bear",
+   "growth_delta": -0.03,
+   "cogs_delta": 0.015,
+   "wacc_delta": 0.01,
+   "tg_delta": -0.005,
+   "probability": 0.25
+  }
+ ],
+ "segments": {
+  "base_year": 2026,
+  "source": "Segment net sales: FY2025-26 Integrated Annual Report, Management Discussion and Analysis (business-wise consolidated revenue from sale of products and services) https://static.asianpaints.com/content/dam/annual-report-2526/pdf/Management-Discussion-and-Analysis.pdf ; H1 FY27 data: Q2 FY27 investor presentation filed with BSE on 29 Oct 2026 https://www.bseindia.com/xml-data/corpfiling/AttachHis/83b2bead-08c8-4789-a658-7985de0c772f.pdf",
+  "other_operating_revenue_pct": [
+   0.0019,
+   0.0019,
+   0.0019,
+   0.0019,
+   0.0019
+  ],
+  "segments": [
+   {
+    "name": "Decorative & home d\u00e9cor (India)",
+    "kind": "volume_price",
+    "history": {
+     "2025": 29545.3,
+     "2026": 30830.4
+    },
+    "forecast": {
+     "volume": [
+      0.075,
+      0.075,
+      0.07,
+      0.065,
+      0.06
+     ],
+     "price_mix": [
+      0.085,
+      0.03,
+      0.015,
+      0.015,
+      0.015
+     ]
+    },
+    "basis": "H1 FY27 decorative India volume +7.7%, value +15.6% (price/mix ~+7.3%). About 12% of price increases were taken in Q1-Q2 FY27 (~7% then ~5%, Q2 FY27 investor presentation) and apply in full in H2, so FY27 price/mix is 8.5% (H2 slightly above H1, partly offset by mix-down) and FY28 carries ~3% from the Q2 increase; 1.5% thereafter. Volume 7.5% in FY27 (H1 7.7%; H2 laps a tougher base of +7.9% / +12.4%), fading to 6.0%."
+   },
+   {
+    "name": "International",
+    "kind": "growth",
+    "history": {
+     "2025": 3066.4,
+     "2026": 3353.6
+    },
+    "forecast": {
+     "growth": [
+      0.2,
+      0.1,
+      0.09,
+      0.09,
+      0.08
+     ]
+    },
+    "basis": "FY26 +9.4%. Q2 FY27 revenue +30% (constant currency +23.7%), led by UAE, Bangladesh, Egypt. FY27 20%, then 8-10% (currency and Middle East risk)."
+   },
+   {
+    "name": "Industrial",
+    "kind": "growth",
+    "history": {
+     "2025": 1185.7,
+     "2026": 1332.4
+    },
+    "forecast": {
+     "growth": [
+      0.22,
+      0.12,
+      0.11,
+      0.1,
+      0.1
+     ]
+    },
+    "basis": "FY26 +12.4%. Q2 FY27 APPPG revenue +28% (protective coatings, powder). FY27 22%, then 10-12%. The PPG Asian Paints auto JV is an associate (not in revenue)."
+   }
+  ],
+  "h1_check": {
+   "label": "H1 FY27 consolidated net sales (Q2 FY27 investor presentation)",
+   "h1_actual": 20475.0,
+   "h1_growth": 0.174
+  }
+ },
+ "peers": "peers.json",
+ "report": {
+  "author": null,
+  "date": "2026-12-23",
+  "platform": "CompThesis"
+ }
+}

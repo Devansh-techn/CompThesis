@@ -1,0 +1,511 @@
+{
+ "description": "Pidilite (Ind AS consolidated) reported line items -> CompThesis standard schema. Same rules as data/asian_paints/mapping.json.",
+ "items": {
+  "cash": [
+   [
+    1,
+    "balance_sheet.cash_eq"
+   ]
+  ],
+  "investments": [
+   [
+    1,
+    "balance_sheet.nc_investments"
+   ],
+   [
+    1,
+    "balance_sheet.cur_investments"
+   ],
+   [
+    1,
+    "balance_sheet.other_bank_balances"
+   ],
+   [
+    -1,
+    "bank_balances_note.escrow_account"
+   ],
+   [
+    -1,
+    "bank_balances_note.dividend_payment_account"
+   ]
+  ],
+  "receivables": [
+   [
+    1,
+    "balance_sheet.cur_trade_rec"
+   ]
+  ],
+  "inventory": [
+   [
+    1,
+    "balance_sheet.inventories"
+   ]
+  ],
+  "other_current_assets": [
+   [
+    1,
+    "balance_sheet.cur_loans"
+   ],
+   [
+    1,
+    "balance_sheet.cur_other_fin_assets"
+   ],
+   [
+    1,
+    "balance_sheet.cur_tax_assets"
+   ],
+   [
+    1,
+    "balance_sheet.other_cur_assets"
+   ],
+   [
+    1,
+    "balance_sheet.held_for_sale"
+   ],
+   [
+    1,
+    "bank_balances_note.escrow_account"
+   ],
+   [
+    1,
+    "bank_balances_note.dividend_payment_account"
+   ]
+  ],
+  "net_ppe": [
+   [
+    1,
+    "balance_sheet.ppe"
+   ],
+   [
+    1,
+    "balance_sheet.rou"
+   ],
+   [
+    1,
+    "balance_sheet.cwip"
+   ],
+   [
+    1,
+    "balance_sheet.intangibles"
+   ]
+  ],
+  "goodwill": [
+   [
+    1,
+    "balance_sheet.goodwill"
+   ]
+  ],
+  "investments_in_associates": [
+   [
+    1,
+    "balance_sheet.assoc"
+   ]
+  ],
+  "other_noncurrent_assets": [
+   [
+    1,
+    "balance_sheet.nc_loans"
+   ],
+   [
+    1,
+    "balance_sheet.nc_other_fin_assets"
+   ],
+   [
+    1,
+    "balance_sheet.dta"
+   ],
+   [
+    1,
+    "balance_sheet.income_tax_assets"
+   ],
+   [
+    1,
+    "balance_sheet.other_nc_assets"
+   ]
+  ],
+  "payables": [
+   [
+    1,
+    "balance_sheet.tp_mse"
+   ],
+   [
+    1,
+    "balance_sheet.tp_others"
+   ]
+  ],
+  "other_current_liabilities": [
+   [
+    1,
+    "balance_sheet.cur_other_fin_liab"
+   ],
+   [
+    1,
+    "balance_sheet.other_cur_liab"
+   ],
+   [
+    1,
+    "balance_sheet.cur_provisions"
+   ],
+   [
+    1,
+    "balance_sheet.income_tax_liab"
+   ]
+  ],
+  "short_term_debt": [
+   [
+    1,
+    "balance_sheet.cur_borrowings"
+   ]
+  ],
+  "long_term_debt": [
+   [
+    1,
+    "balance_sheet.nc_borrowings"
+   ]
+  ],
+  "lease_liabilities": [
+   [
+    1,
+    "balance_sheet.nc_lease"
+   ],
+   [
+    1,
+    "balance_sheet.cur_lease"
+   ]
+  ],
+  "other_noncurrent_liabilities": [
+   [
+    1,
+    "balance_sheet.nc_other_fin_liab"
+   ],
+   [
+    1,
+    "balance_sheet.nc_provisions"
+   ],
+   [
+    1,
+    "balance_sheet.dtl"
+   ]
+  ],
+  "equity": [
+   [
+    1,
+    "balance_sheet.share_capital"
+   ],
+   [
+    1,
+    "balance_sheet.other_equity"
+   ],
+   [
+    1,
+    "balance_sheet.nci"
+   ]
+  ],
+  "minority_interest": [
+   [
+    1,
+    "balance_sheet.nci"
+   ]
+  ],
+  "revenue": [
+   [
+    1,
+    "profit_and_loss.rev_ops"
+   ]
+  ],
+  "cogs": [
+   [
+    1,
+    "profit_and_loss.materials"
+   ],
+   [
+    1,
+    "profit_and_loss.purchases_stock_in_trade"
+   ],
+   [
+    1,
+    "profit_and_loss.change_in_inventories"
+   ]
+  ],
+  "sga": [
+   [
+    1,
+    "profit_and_loss.employee_benefits"
+   ],
+   [
+    1,
+    "profit_and_loss.other_expenses"
+   ]
+  ],
+  "depreciation": [
+   [
+    1,
+    "profit_and_loss.depreciation_amortisation"
+   ]
+  ],
+  "other_income": [
+   [
+    1,
+    "profit_and_loss.other_income"
+   ]
+  ],
+  "interest_expense": [
+   [
+    1,
+    "profit_and_loss.finance_costs"
+   ]
+  ],
+  "share_of_associates": [
+   [
+    1,
+    "profit_and_loss.share_of_associates"
+   ]
+  ],
+  "exceptional_items": [
+   [
+    1,
+    "profit_and_loss.exceptional_items"
+   ]
+  ],
+  "tax_expense": [
+   [
+    1,
+    "profit_and_loss.total_tax"
+   ]
+  ],
+  "nci_share_of_profit": [
+   [
+    1,
+    "profit_and_loss.pat_nci"
+   ]
+  ],
+  "cfo": [
+   [
+    1,
+    "cash_flow.cfo"
+   ]
+  ],
+  "capex": [
+   [
+    -1,
+    "cash_flow.capex_payments"
+   ]
+  ],
+  "other_investing": [
+   [
+    1,
+    "cash_flow.cfi_total"
+   ],
+   [
+    -1,
+    "cash_flow.capex_payments"
+   ]
+  ],
+  "associate_dividends": [
+   [
+    1,
+    "cash_flow.dividend_from_associate"
+   ]
+  ],
+  "net_borrowings": [
+   [
+    1,
+    "cash_flow.st_borrowing_net"
+   ],
+   [
+    1,
+    "cash_flow.lt_borrowing_net"
+   ],
+   [
+    1,
+    "cash_flow.lease_principal_paid"
+   ],
+   [
+    1,
+    "cash_note.overdraft_in_borrowings",
+    "delta"
+   ]
+  ],
+  "dividends_paid": [
+   [
+    -1,
+    "cash_flow.dividends_paid"
+   ]
+  ],
+  "other_financing": [
+   [
+    1,
+    "cash_flow.cff_total"
+   ],
+   [
+    -1,
+    "cash_flow.st_borrowing_net"
+   ],
+   [
+    -1,
+    "cash_flow.lt_borrowing_net"
+   ],
+   [
+    -1,
+    "cash_flow.lease_principal_paid"
+   ],
+   [
+    -1,
+    "cash_flow.dividends_paid"
+   ],
+   [
+    1,
+    "cash_flow.cash_cf_end",
+    "delta"
+   ],
+   [
+    -1,
+    "cash_flow.net_change_in_cash"
+   ]
+  ]
+ },
+ "tieouts": [
+  {
+   "label": "Total assets",
+   "lhs": [
+    [
+     1,
+     "model:total_assets"
+    ]
+   ],
+   "rhs": [
+    [
+     1,
+     "balance_sheet.total_assets"
+    ]
+   ]
+  },
+  {
+   "label": "Total equity and liabilities",
+   "lhs": [
+    [
+     1,
+     "model:total_liab_equity"
+    ]
+   ],
+   "rhs": [
+    [
+     1,
+     "balance_sheet.total_equity_liab"
+    ]
+   ]
+  },
+  {
+   "label": "Total equity",
+   "lhs": [
+    [
+     1,
+     "model:equity"
+    ]
+   ],
+   "rhs": [
+    [
+     1,
+     "balance_sheet.total_equity"
+    ]
+   ]
+  },
+  {
+   "label": "Profit before tax",
+   "lhs": [
+    [
+     1,
+     "model:pbt"
+    ]
+   ],
+   "rhs": [
+    [
+     1,
+     "profit_and_loss.profit_before_tax"
+    ]
+   ]
+  },
+  {
+   "label": "Profit after tax",
+   "lhs": [
+    [
+     1,
+     "model:net_income"
+    ]
+   ],
+   "rhs": [
+    [
+     1,
+     "profit_and_loss.profit_after_tax"
+    ]
+   ]
+  },
+  {
+   "label": "PAT = owners + NCI",
+   "lhs": [
+    [
+     1,
+     "profit_and_loss.pat_owners"
+    ],
+    [
+     1,
+     "profit_and_loss.pat_nci"
+    ]
+   ],
+   "rhs": [
+    [
+     1,
+     "profit_and_loss.profit_after_tax"
+    ]
+   ]
+  },
+  {
+   "label": "CFO + CFI + CFF = net change in cash",
+   "lhs": [
+    [
+     1,
+     "cash_flow.cfo"
+    ],
+    [
+     1,
+     "cash_flow.cfi_total"
+    ],
+    [
+     1,
+     "cash_flow.cff_total"
+    ]
+   ],
+   "rhs": [
+    [
+     1,
+     "cash_flow.net_change_in_cash"
+    ]
+   ]
+  },
+  {
+   "label": "Owners' PAT",
+   "lhs": [
+    [
+     1,
+     "model:net_income_owners"
+    ]
+   ],
+   "rhs": [
+    [
+     1,
+     "profit_and_loss.pat_owners"
+    ]
+   ]
+  }
+ ],
+ "notes": [
+  "Cash = balance-sheet cash and cash equivalents (gross). The cash flow statement nets cash credits and overdrafts (Note 15); those stay in short-term debt and their change is booked in net borrowings.",
+  "Other financing includes interest paid (lease and other), payments to non-controlling shareholders, ESOP proceeds, and the cash flow statement's FX, disposal and acquisition adjustments to opening cash, so the balance-sheet cash change reconciles exactly.",
+  "Treasury investments = current investments (mostly mutual funds and bonds) + non-current investments + other bank balances. Non-current investments (~\u20b9264 cr in FY26) are mostly strategic minority stakes in start-ups at fair value; they are carried at book in the equity bridge.",
+  "Capex = payments for PPE, right-of-use assets, intangibles and CWIP as one line in the filings.",
+  "Dividends from associates: FY26 \u20b95.21 cr in investing. Earlier associate dividends (FY23 \u20b97.45 cr, FY22 \u20b92.80 cr) sit inside operating cash flow in the filings and are not separated.",
+  "Pidilite reports no EBITDA line in its statements, so there is no EBITDA tie-out; PBT, PAT and the cash flow totals are tied out instead.",
+  "Restricted bank balances (escrow and dividend payment accounts, Note 16) are moved from treasury investments to other current assets, as in the Asian Paints model.",
+  "FY22 lease_principal_paid (-48.68) is the FY23 report's combined 'Payment of Lease Liabilities' line, which includes lease interest; the FY24 report splits FY23 into principal 36.07 and interest 13.10. FY22 net borrowings therefore carry about \u20b912 cr of lease interest (no effect on the forecast or valuation)."
+ ]
+}

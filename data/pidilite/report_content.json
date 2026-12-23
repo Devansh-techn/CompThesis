@@ -1,0 +1,170 @@
+{
+ "title": "Pidilite Industries Limited",
+ "short_name": "Pidilite",
+ "subtitle": "The best brand in the shed, priced for perfection",
+ "sector": "Adhesives and construction chemicals",
+ "nse": "PIDILITIND",
+ "bse": "500331",
+ "segment_keys": {
+  "cb": "Consumer & Bazaar",
+  "b2b": "Business to Business",
+  "oth": "Others"
+ },
+ "segment_labels": {},
+ "shareholding_label": "September 2026",
+ "headline": "Pidilite is growing faster than at any time in five years, but at {{price}} the shares already price in a decade of ~{{implied_cagr}} growth. Our three-stage DCF gives {{target}} per share; even our bull case ({{bull}}) is about half the price.",
+ "thesis": [
+  {
+   "title": "A dominant consumer franchise with pricing power",
+   "text": "Pidilite owns the brands India's carpenters, plumbers and painters ask for by name: Fevicol, Fevikwik, M-Seal, Dr. Fixit and Roff. Consumer & Bazaar is {{cb_share}} of FY26 revenue, and the group earned a {{ebitda_m_fy26}} EBITDA margin, {{roe_fy26}} ROE and {{roce_fy26}} ROCE in FY26 while holding {{net_cash_fy26}} crore of net cash and treasury investments."
+  },
+  {
+   "title": "Growth has re-accelerated, led by volume",
+   "text": "Revenue grew {{rev_cagr_fy22_26}} a year over FY22-FY26, but momentum has turned up: Q2 FY27 standalone net sales grew 21.7% with 10.7% underlying volume growth, and H1 grew 22.0% with 11.0% volume growth. Management guides to double-digit volume growth for six to eight quarters. We model FY27 revenue growth of {{rev_g_fy27}}."
+  },
+  {
+   "title": "Input inflation is the near-term test",
+   "text": "Raw-material prices (VAM and crude-linked inputs) rose steeply after the West Asia conflict, and the Q2 FY27 standalone EBITDA margin fell to 20.4%, the bottom of the 20-24% range management targets. Price increases taken on 1 October 2026 should help in H2. We model an FY27 EBITDA margin of {{ebitda_m_fy27}}, recovering to {{ebitda_m_fy31}} by FY31."
+  },
+  {
+   "title": "The price needs growth and returns the history does not show",
+   "text": "At {{price}} the stock trades at {{ap_ev_ebitda_ttm}} FY26 EV/EBITDA and {{ap_pe_ttm}} FY26 P/E. Holding our margins, the price needs about {{implied_cagr}} revenue growth a year for ten years, a {{implied_wacc}} cost of capital, or {{implied_g}} growth forever. That is double the FY22-FY26 revenue growth rate. Quality is not in question; the price is."
+  }
+ ],
+ "company": [
+  "Pidilite makes adhesives, sealants, waterproofing and construction chemicals, art and craft materials, and industrial resins and pigments. Its brands are household names in India, and the company sells mostly through dealers and distributors (89% of standalone sales in FY26, through 8,955 dealers and distributors) to carpenters, painters, plumbers, mechanics, households and students.",
+  "Consumer & Bazaar earned {{cb_sales}} crore of FY26 revenue ({{cb_share}}) and Business to Business {{b2b_sales}} crore ({{b2b_share}}), after inter-segment eliminations. Within the standalone business, adhesives and sealants are 53.4% of sales and construction and paint chemicals 22.6%, the fastest-growing category (+20.3% in FY26).",
+  "The group runs 33 plants in India (standalone) and serves 74 countries outside India; overseas subsidiaries are small. Goodwill and brands from past acquisitions (₹2,843 crore of goodwill and intangibles at March 2026) sit mainly in Consumer & Bazaar."
+ ],
+ "industry": [
+  "Pidilite's markets are fragmented below the leader: in both segments there are a few medium to large national companies, many small regional companies and several multinationals. Pidilite's moat is brand recall built over decades of advertising, the habits of the tradespeople who choose the product, and a distribution network that reaches small hardware and paint shops across the country.",
+  "Demand follows home improvement, furniture making, construction and repainting cycles, and rising incomes. Waterproofing and construction chemicals are the main growth engine: they are under-penetrated, benefit from new housing and infrastructure, and grew fastest in FY26. In our view competition there is rising, as paint companies and others extend into waterproofing.",
+  "The main cost risk is input prices. VAM and other petrochemical-linked materials swing with crude oil, and the company has to pass increases on through price rises, which can slow demand. The company describes FY26 input costs as benign; FY27 has reversed that."
+ ],
+ "industry_source": "Industry structure and outlook from the FY2025-26 Annual Report (Management Discussion and Analysis); category mix and growth are standalone figures.",
+ "side_table": {
+  "title": "FY26 standalone sales by category",
+  "head": [
+   "Category",
+   "Share of sales",
+   "Growth"
+  ],
+  "rows": [
+   [
+    "Adhesives & sealants",
+    "53.4%",
+    "+9.4%"
+   ],
+   [
+    "Construction & paint chemicals",
+    "22.6%",
+    "+20.3%"
+   ],
+   [
+    "Art & craft and others",
+    "5.6%",
+    "+7.4%"
+   ],
+   [
+    "Consumer & Bazaar (total)",
+    "81.6%",
+    "+12.0%"
+   ],
+   [
+    "Industrial adhesives",
+    "4.9%",
+    "+6.6%"
+   ],
+   [
+    "Industrial resins, construction chemicals (projects)",
+    "9.7%",
+    "+18.9%"
+   ],
+   [
+    "Pigments & preparations",
+    "3.4%",
+    "-8.1%"
+   ],
+   [
+    "Business to Business (total)",
+    "18.0%",
+    "+9.4%"
+   ]
+  ],
+  "source": "FY2025-26 Annual Report, Management Discussion and Analysis (standalone)."
+ },
+ "facts": [
+  [
+   "Plants (India, standalone)",
+   "33"
+  ],
+  [
+   "Export markets",
+   "74 countries served"
+  ],
+  [
+   "Dealers and distributors (standalone)",
+   "8,955"
+  ],
+  [
+   "Sales through dealers/distributors",
+   "89%"
+  ],
+  [
+   "Key brands",
+   "Fevicol, Fevikwik, M-Seal, Dr. Fixit, Roff"
+  ],
+  [
+   "Bonus issue",
+   "1:1, September 2025"
+  ]
+ ],
+ "facts_source": "Sources: FY2025-26 Annual Report (Business Responsibility and Sustainability Report, Management Discussion and Analysis).",
+ "financials": [
+  "Revenue grew from {{rev_fy22}} crore in FY22 to {{rev_fy26}} crore in FY26, a {{rev_cagr_fy22_26}} CAGR. Growth was uneven: +18.9% in FY23, then a slow FY24 (+4.9%) and FY25 (+6.1%), and a recovery to +11.1% in FY26 as underlying volume growth improved in both segments.",
+  "Gross margin expanded sharply, from {{gm_fy22}} in FY22 to {{gm_fy26}} in FY26, as input costs eased (the company describes FY26 input costs as benign). The company reinvested part of it in brands and growth: SG&A rose from {{sga_fy22}} to {{sga_fy26}} of revenue. EBITDA margin (excluding other income) still rose from {{ebitda_m_fy22}} to {{ebitda_m_fy26}}, and ROE reached {{roe_fy26}}.",
+  "Cash generation is strong: operating cash flow was {{cfo_fy26}} crore in FY26 against capex of under 5% of revenue, and treasury investments have grown from ₹401 crore in FY22 to ₹4,250 crore. The company raised its payout in FY26 with a special interim dividend and a larger final dividend."
+ ],
+ "recent_title": "Recent performance: H1 FY27",
+ "recent": [
+  "Q2 FY27 standalone net sales grew 21.7% to ₹3,982 crore, with underlying volume growth of 10.7%. EBITDA rose only 0.5% to ₹811 crore as the margin fell to 20.4% on very high material inflation; profit after tax grew 10.4% to ₹647 crore. Consumer & Bazaar grew 20.7% (volume +11.1%) and B2B 21.8% (volume +9.2%).",
+  "For H1 FY27, net sales grew 22.0% to ₹8,219 crore with 11.0% volume growth, EBITDA grew 14% (margin 23.5%) and PAT grew 19.5% to ₹1,477 crore. On the earnings call, management kept its 20-24% EBITDA margin corridor, expected the higher end in H2 after price increases on 1 October 2026, and guided to double-digit volume growth for six to eight quarters. Domestic and international subsidiaries each grew about 22% in Q2."
+ ],
+ "recent_source": "Sources: Q2 FY27 results (28 Oct 2026) as reported by Investywise, citing the BSE filing; earnings-call summary by Sovrenn (29 Oct 2026). These are standalone figures from secondary sources; consolidated H1 figures were not available to us.",
+ "segment_note": "FY25-FY26 segment net revenue from consolidated Note 46 (after inter-segment eliminations); segment revenue sums to revenue from operations.",
+ "ratio_note": "Treasury investments include strategic minority stakes in start-ups (~₹264 cr non-current investments) at book value.",
+ "forecast_intro": "Revenue is built by segment. Consumer & Bazaar grows by volume times price/mix: FY27 volume 11% (Q2 FY27: 11.1%) and price/mix 8.5% from input-cost-led price increases, 3% carry-over in FY28 and 2% thereafter, with volume fading to 9.5% by FY31. B2B grows 18% in FY27 (standalone Q2 +21.8%, trimmed because consolidated B2B net of inter-segment sales has grown differently from the standalone segment), then 10-12%. COGS rises to 46.5% of revenue in FY27 on raw-material inflation before easing to 45.0% from FY29; SG&A eases from 31.0% to 30.5%. Working capital, capex, tax and payout assumptions are set near recent actuals; each has a written basis in the model.",
+ "valuation_intro": "We value the operating business with a three-stage FCFF DCF: five explicit years from the integrated three-statement model, a ten-year fade in which growth falls from FY31's {{g_start}} to {{g}} and the return on new capital falls from ~{{ronic_start}} to {{ronic}}, and a terminal value that sizes reinvestment to growth. The cost of equity is {{ke}} (rupee riskless rate {{rf}}, beta {{beta}} from our own regression against the Nifty 50, equity risk premium {{erp}}); WACC is {{wacc}}. There is no close listed peer in Indian adhesives, so we do not show a peer-multiple valuation; the reverse DCF is the cross-check. The value is rolled forward from 31 March 2026 to the price date, net of the ₹11.50 dividend paid since.",
+ "risks_upside": [
+  "Double-digit volume growth lasts longer than our fade assumes, as construction chemicals and waterproofing keep compounding at 15-20%.",
+  "Input costs ease quickly and margins return to the top of the 20-24% range in FY27-FY28.",
+  "The premium multiple persists: Indian consumer franchises have traded far above DCF value for years, so a SELL on value can be early.",
+  "Returns on new capital stay well above our 20% terminal assumption for longer than ten years."
+ ],
+ "risks_downside": [
+  "Prolonged input inflation (VAM, crude) with price increases that slow demand.",
+  "Competition in waterproofing and construction chemicals from paint companies and others with large dealer networks.",
+  "A slowdown in housing, furniture and repainting demand.",
+  "Overseas subsidiaries are small and exposed to political and currency risk; tariffs affected exports in FY26.",
+  "Acquisitions and start-up investments that earn below the cost of capital."
+ ],
+ "monitorables": [
+  "Underlying volume growth each quarter for Consumer & Bazaar and B2B.",
+  "EBITDA margin within the 20-24% corridor as the 1 October 2026 price increases flow through.",
+  "VAM and crude prices.",
+  "Growth in construction chemicals and waterproofing, the main engine.",
+  "Payout policy after the FY26 step-up and the growing treasury book."
+ ],
+ "sources": [
+  "Pidilite Annual Reports FY2022-23 to FY2025-26: audited consolidated financial statements and notes (Note 15 cash, Note 26 other financial liabilities, Note 46 segments); FY2025-26 Management Discussion and Analysis and Business Responsibility and Sustainability Report.",
+  "Q2 FY27 results (28 Oct 2026) as reported by Investywise, citing the BSE filing; Q2 FY27 earnings-call summary by Sovrenn.",
+  "Market data: Yahoo Finance (NSE daily closes to 22 Dec 2026, adjusted for the 2025 bonus; dividend history); shareholding (Sep 2026) from Upstox.",
+  "Cost of capital: 10-year G-sec yield (Trading Economics); India default spread and equity risk premium (Damodaran, January 2026); beta from our own regression on Yahoo Finance data.",
+  "Model: CompThesis three-statement model and valuation workbook for Pidilite (v0.6)."
+ ],
+ "onepager_sources": "company filings (FY22-FY26 annual reports), Q2 FY27 results and earnings call (secondary reports), Yahoo Finance, Upstox, Damodaran, Trading Economics.",
+ "disclaimer": "This report was prepared with CompThesis for educational and informational purposes only. It is not investment advice or a recommendation to buy, sell or hold any security, and the author is not a SEBI-registered investment adviser or research analyst. Figures come from public filings and sources believed to be reliable, but their accuracy and completeness are not guaranteed. Forecasts and valuations depend on assumptions that may prove wrong. Readers should do their own research and consult a registered adviser before making investment decisions.",
+ "shareholding_provider": "Upstox",
+ "mix_source": "Source: FY2025-26 consolidated financial statements, Note 46 (segment revenue after inter-segment eliminations).",
+ "audit_note": "The model was reviewed by an independent auditor (transcription, mapping, valuation and report claims); its findings are fixed or disclosed."
+}

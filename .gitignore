@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+out/
+node_modules/
+web/tsconfig*.tsbuildinfo
+.env
+.DS_Store
+# company documents: see data/SOURCES.md
+data/*/sources/
