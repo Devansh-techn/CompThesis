@@ -11,3 +11,8 @@ services:
     envVars:
       - key: COMPTHESIS_PUBLIC
         value: "1"
+      # Accounts (Supabase > Project Settings > API). Without both, the site has no sign-in and everything is open.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY      # the publishable key, never the secret or service key
+        sync: false

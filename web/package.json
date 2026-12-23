@@ -12,6 +12,7 @@
   "dependencies": {
     "@fontsource-variable/anek-latin": "^5.3.1",
     "@fontsource/tiro-devanagari-hindi": "^5.3.1",
+    "@supabase/auth-js": "^2.121.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

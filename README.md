@@ -3,7 +3,7 @@
 Equity research for Indian listed companies: annual reports in, an auditable financial model and valuation out, with
 a formula-driven Excel workbook, a PDF research report and a web app on top.
 
-![Asian Paints page in the web app](docs/screenshot.png)
+![The landing page: a reader puts their own price on Asian Paints](docs/screenshot.png)
 
 | Company | Method | Price (22 Dec 2026) | Fair value | Rating |
 |---|---|---|---|---|
@@ -26,7 +26,7 @@ for example, looks cheap against peer banks on P/B and P/E; its report sets out 
 ```bash
 pip install -r requirements.txt    # Python 3.10+
 python -m compthesis run examples/demo_company.json --out out
-python -m pytest tests -q          # 85 tests; those needing LibreOffice or the source PDFs skip if absent
+python -m pytest tests -q          # 93 tests; those needing LibreOffice or the source PDFs skip if absent
 ```
 
 Research report (full PDF + one-page summary), built from the same engine run as the workbook:
@@ -60,9 +60,20 @@ uvicorn api.app:app --port 8000          # serves the API and the built dashboar
 cd web && npm install && npm run dev      # http://localhost:5173
 ```
 
+**Before the sign-in** there is one public page, the landing page. A visitor drags a marker to the price they would pay for
+Asian Paints, then scrolls through the working: figures leave the annual report, become a forecast, cash flows, today's
+money and finally one share held against the price. Below it, a map of 289 model runs shows what someone would have to
+believe for the price to be fair. Every figure comes from `compthesis/landing.py`, which runs the same engine.
+With reduced motion switched on, the same story is shown as still pictures.
+
+**Accounts** use Supabase Auth (email and password, Google when it is switched on, password reset). Passwords go from the
+browser to Supabase and never reach this server, which checks the token and keeps it in an HttpOnly cookie
+(`api/accounts.py`). Every app route is guarded, and a test fails if a new one forgets. Set `SUPABASE_URL` and
+`SUPABASE_KEY` (the publishable key) to switch accounts on. Without them, as on your own computer, the app is open.
+
 The site is laid out as the chain of models, in the order they run, and every one of them is live:
 
-* **Home:** each model's question and today's answer for the company you pick, then every company's value as a share of its price.
+* **Home:** every company's value as a share of its price, then each model's question and today's answer for the company you pick.
 * **Models:** what each model does, its formula, what goes in, where it stops, and what it says for each company.
 * **Company workspace**, one tab per group of models:
 
@@ -83,7 +94,7 @@ The site is laid out as the chain of models, in the order they run, and every on
 * **Read a filing:** upload a statements PDF or full annual report; see every extracted line with its page and
   label, and the 13 internal checks.
 
-Design: every colour is in `web/src/theme.css`; charts are hand-drawn SVG (`web/src/charts.tsx`, `web/src/rule.tsx`); fonts
+Design: every colour is in `web/src/theme.css`; charts and motion are hand-written SVG (`web/src/charts.tsx`, `rule.tsx`, `StoryStage.tsx`, `Field.tsx`, `motion.ts`); fonts
 (Tiro Devanagari Hindi, Anek Latin) are bundled, so the page loads nothing from other sites.
 
 API: `GET /api/companies`, `GET /api/companies/{id}` (every model for one company), `POST /api/companies/{id}/case` with
@@ -96,6 +107,12 @@ All of it comes from `compthesis/workspace.py`, which only arranges what the eng
 `render.yaml` and `Dockerfile` deploy the app as one container (Render: New > Blueprint > this repository). With
 `COMPTHESIS_PUBLIC=1`, set in both files, PDF upload and the local-AI button are switched off. Free Render services
 sleep after 15 minutes without visitors, and the next visit takes about a minute to wake them.
+
+For accounts, create a Supabase project, put its URL and publishable key in the two Render variables, and in Supabase >
+Authentication > URL Configuration set the site's address as Site URL and as a redirect URL. Supabase's built-in email
+sender is for testing only; connect your own SMTP before opening sign-up to others.
+
+After changing the design or colours, retake the landing page's pictures of the app: `python web/scripts/shots.py`.
 
 ## Banks (residual-income engine)
 

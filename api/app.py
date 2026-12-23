@@ -12,13 +12,14 @@ import tempfile
 from functools import lru_cache
 from typing import Dict, List, Optional
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from api import accounts
 from compthesis.workspace import Case, CaseError, company_workspace, is_bank
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -26,8 +27,10 @@ DATA = os.environ.get("COMPTHESIS_DATA", os.path.join(ROOT, "data"))
 OUT = os.environ.get("COMPTHESIS_OUT", os.path.join(ROOT, "out"))
 # Public hosting: no uploads from strangers and no calls to a local model.
 PUBLIC = os.environ.get("COMPTHESIS_PUBLIC", "").lower() in ("1", "true", "yes")
+FRONT = "asian_paints"                             # the company the landing page follows
+MEMBERS = [Depends(accounts.signed_in)]            # everything behind the sign-in
 
-app = FastAPI(title="CompThesis API", version="0.13")
+app = FastAPI(title="CompThesis API", version="0.14")
 app.add_middleware(GZipMiddleware, minimum_size=2000)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
@@ -105,10 +108,61 @@ def _files(cid: str, ticker: str) -> Dict[str, Optional[str]]:
 # ------------------------------------------------------------------ endpoints
 @app.get("/api/health")
 def health():
-    return {"ok": True, "companies": len(_company_dirs()), "features": {"extract": not PUBLIC, "local_ai": not PUBLIC}}
+    return {"ok": True, "companies": len(_company_dirs()), "features": {"extract": not PUBLIC, "local_ai": not PUBLIC}, "accounts": accounts.public_config()}
 
 
-@app.get("/api/companies")
+class Token(BaseModel):
+    token: str = Field(max_length=8192)
+
+
+@app.post("/api/session")
+def open_session(body: Token, request: Request, response: Response) -> Dict:
+    """Swap the browser's Supabase token for a cookie that scripts cannot read."""
+    if not accounts.enabled():
+        raise HTTPException(404, "This copy has no accounts")
+    return accounts.start(body.token, request, response)
+
+
+@app.delete("/api/session")
+def close_session(request: Request, response: Response) -> Dict:
+    accounts.end(request.cookies.get(accounts.COOKIE), response)
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ the landing page: open to everyone
+@lru_cache(maxsize=4)
+def _story(base: str, stamp: float) -> Dict:
+    from compthesis.landing import story
+    return story(_published(base, stamp), _loaded(base, stamp))
+
+
+@app.get("/api/landing")
+def landing() -> Dict:
+    from compthesis.landing import READER
+    cos = []
+    for cid in _company_dirs():
+        try:
+            w = _workspace(cid)
+            cos.append({"id": cid, "name": w["content"].get("short_name") or w["name"], "price": w["result"]["price"], "value": w["result"]["value"],
+                        "method": w["method"], "cover": f"/api/landing/covers/{cid}" if w["files"]["cover"] else None})
+        except Exception:  # one broken project must not take the front page down
+            continue
+    base = _dir(FRONT)
+    return {"story": _story(base, _stamp(base)), "companies": cos, "reader": READER}
+
+
+@app.get("/api/landing/covers/{cid}")
+def landing_cover(cid: str):
+    path = _file_path(cid, _workspace(cid)["ticker"], "cover")
+    if not path:
+        raise HTTPException(404, "No cover for this company")
+    return FileResponse(path, headers={"Cache-Control": "public, max-age=3600"})
+
+
+# ------------------------------------------------------------------ the app
+
+
+@app.get("/api/companies", dependencies=MEMBERS)
 def companies() -> List[Dict]:
     out = []
     for cid in _company_dirs():
@@ -123,7 +177,7 @@ def companies() -> List[Dict]:
     return out
 
 
-@app.get("/api/companies/{cid}")
+@app.get("/api/companies/{cid}", dependencies=MEMBERS)
 def company(cid: str) -> Dict:
     """Every model for one company: filings, ratios, drivers, statements, valuation, cases, peers and checks."""
     return _workspace(cid)
@@ -135,7 +189,7 @@ class CaseBody(BaseModel):
     inputs: Dict[str, float] = Field(default_factory=dict, max_length=20, description="valuation inputs, such as beta")
 
 
-@app.post("/api/companies/{cid}/case")
+@app.post("/api/companies/{cid}/case", dependencies=MEMBERS)
 def run_case(cid: str, body: CaseBody) -> Dict:
     """Re-run every model with the reader's own assumptions. Nothing is saved."""
     base = _dir(cid)
@@ -145,7 +199,7 @@ def run_case(cid: str, body: CaseBody) -> Dict:
         raise HTTPException(422, str(e) or "These assumptions do not work together")
 
 
-@app.get("/api/companies/{cid}/files/{kind}")
+@app.get("/api/companies/{cid}/files/{kind}", dependencies=MEMBERS)
 def download(cid: str, kind: str):
     if kind not in NAMES:
         raise HTTPException(404, "Unknown file")
@@ -153,11 +207,11 @@ def download(cid: str, kind: str):
     if not path:
         raise HTTPException(404, "File not generated yet; run the CLI first")
     if kind == "cover":
-        return FileResponse(path, headers={"Cache-Control": "public, max-age=3600"})
+        return FileResponse(path, headers={"Cache-Control": "private, max-age=3600"})
     return FileResponse(path, filename=os.path.basename(path))
 
 
-@app.get("/api/companies/{cid}/commentary")
+@app.get("/api/companies/{cid}/commentary", dependencies=MEMBERS)
 def commentary(cid: str, model: str = "llama3.1") -> Dict:
     """A local Ollama model words the unusual movements; its text is discarded if it holds any figure that is not in them."""
     from compthesis.commentary import ai_commentary, flags
@@ -175,7 +229,7 @@ def _r(x, d=4):
     return None if x is None else round(float(x), d)
 
 
-@app.post("/api/extract")
+@app.post("/api/extract", dependencies=MEMBERS)
 async def extract_pdf(file: UploadFile = File(...)) -> Dict:
     """Upload a consolidated-statements PDF (or a full annual report): returns the draft line items and checks."""
     from compthesis.extract import extract

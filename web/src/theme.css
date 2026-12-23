@@ -8,6 +8,8 @@
   --cover-neg: #f0a59c;
   --cover-pos: #9ad1b0;
   --cover-hold: #e6c983;
+  --paper: #ffffff;         /* a page of an annual report lying on the cover */
+  --mark: #cfd8e8;          /* the marker drawn over figures on that page */
 
   /* pages */
   --ground: #ffffff;

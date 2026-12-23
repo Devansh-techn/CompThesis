@@ -44,6 +44,15 @@ export type Published = Model & {
 export type Case = { levers: Record<string, number>; drivers: Record<string, number[]>; inputs: Record<string, number> }
 export const NO_CASE: Case = { levers: {}, drivers: {}, inputs: {} }
 export type Features = { extract: boolean; local_ai: boolean }
+export type Accounts = { url: string; key: string }
+
+export type Story = {
+  id: string; name: string; price: number; value: number; price_date: string; years: number[]; n_hist: number; figures: number; totals: number; revenue: number[]; coc: number
+  sheet: { title: string; cols: string[]; rows: { label: string; vals: (number | null)[]; total: boolean }[]; source: string }
+  flows: { years: number[]; vals: number[]; pv: number[]; n_solid: number }; explicit: number; fade: number; terminal: number; enterprise: number; equity: number
+  field: { growth: number[]; capital: number[]; values: number[][] }
+}
+export type Landing = { story: Story; companies: { id: string; name: string; price: number; value: number; method: string; cover: string | null }[]; reader: { matched: number; total: number } }
 
 export type Extraction = {
   years: number[]; unit: string; pages: Record<string, string[]>
@@ -54,6 +63,7 @@ export type Extraction = {
 
 async function j<T>(r: Response): Promise<T> {
   if (!r.ok) {
+    if (r.status === 401 && !r.url.endsWith('/api/session')) window.dispatchEvent(new Event('ct-signed-out'))
     let msg = `${r.status} ${r.statusText}`
     try { const b = await r.json(); if (b.detail) msg = typeof b.detail === 'string' ? b.detail : JSON.stringify(b.detail) } catch { /* not JSON */ }
     throw new Error(msg)
@@ -66,7 +76,10 @@ export const api = {
   company: (id: string) => fetch(`/api/companies/${id}`).then(j<Published>),
   run: (id: string, c: Case, signal?: AbortSignal) =>
     fetch(`/api/companies/${id}/case`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c), signal }).then(j<Model>),
-  features: () => fetch('/api/health').then(j<{ features: Features }>).then((h) => h.features),
+  health: () => fetch('/api/health').then(j<{ features: Features; accounts: Accounts | null }>),
+  landing: () => fetch('/api/landing').then(j<Landing>),
+  openSession: (token: string) => fetch('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }).then(j<{ email: string | null; name: string | null }>),
+  closeSession: () => fetch('/api/session', { method: 'DELETE' }).then(() => undefined),
   commentary: (id: string) => fetch(`/api/companies/${id}/commentary`).then(j<{ text: string; source: string; note?: string }>),
   extract: (file: File) => {
     const fd = new FormData(); fd.append('file', file)

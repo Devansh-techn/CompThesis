@@ -15,8 +15,8 @@ export function Home({ top, list }: { top: ReactNode; list: CompanyListItem[] | 
         {top}
         <div className="hero">
           <div className="hero-text">
-            <h1>From the annual report to a value, with every step open</h1>
-            <p className="lede">CompThesis runs the models an equity analyst runs on Indian listed companies: statements, ratios, forecasts, cash flows, scenarios and rivals. Change any assumption and the whole chain runs again.</p>
+            <h1>What the market pays, and what the filings support</h1>
+            <p className="lede">Open a company to see the full working, from the annual report to one share. Change any assumption and the whole chain of models runs again.</p>
           </div>
           <div className="sheets">
             {ok.filter((c) => c.cover).slice(0, 3).map((c) => (
@@ -26,16 +26,6 @@ export function Home({ top, list }: { top: ReactNode; list: CompanyListItem[] | 
         </div>
       </div></div>
       <main className="wrap">
-        <Section id="chain" title="One chain of models" note={<>Each asks one question and passes its answer on. These are the live answers for the company you pick. <a href="#/models">What each model does</a></>}
-          aside={<div className="pick" role="group" aria-label="Show answers for">{ok.map((c) => <button key={c.id} aria-pressed={c.id === co?.id} onClick={() => setPick(c.id)}>{c.short_name ?? c.name}</button>)}</div>}>
-          {co ? <>
-            <Chain links={co.chain ?? []} id={co.id} />
-            <a className="sum" href={`#/company/${co.id}`}>
-              <span><strong className="num">{fmt.inr(co.value)}</strong> against a price of {fmt.price(co.price)}</span><span className={`num rate-${co.rating}`}>{fmt.rating(co.rating ?? '')}</span>
-              <CoverageRule price={co.price!} value={co.value!} name={co.short_name ?? co.name ?? ''} max={Math.max(1, co.value! / co.price!)} />
-            </a>
-          </> : <div style={{ height: 860 }} aria-busy={!list} />}
-        </Section>
         <div className="cov-head">
           <h2>Our value as a share of today's price</h2>
           <Key items={[['solid', 'What our model supports'], ['hatch', 'What the price asks beyond it'], ['line', 'Low to high case']]} />
@@ -56,6 +46,16 @@ export function Home({ top, list }: { top: ReactNode; list: CompanyListItem[] | 
         <p className="note" style={{ padding: '20px 0 72px' }}>
           {dates.length === 1 && `NSE closing prices on ${fmt.date(dates[0])}, stored and not live. `}Buy means our value is at least 15% above the price, Sell at least 10% below, Hold in between. The low and high cases are the bear and bull scenarios; for banks, a cost of equity one point higher and lower.
         </p>
+        <Section id="chain" title="One chain of models" note={<>Each asks one question and passes its answer on. These are the live answers for the company you pick. <a href="#/models">What each model does</a></>}
+          aside={<div className="pick" role="group" aria-label="Show answers for">{ok.map((c) => <button key={c.id} aria-pressed={c.id === co?.id} onClick={() => setPick(c.id)}>{c.short_name ?? c.name}</button>)}</div>}>
+          {co ? <>
+            <Chain links={co.chain ?? []} id={co.id} />
+            <a className="sum" href={`#/company/${co.id}`}>
+              <span><strong className="num">{fmt.inr(co.value)}</strong> against a price of {fmt.price(co.price)}</span><span className={`num rate-${co.rating}`}>{fmt.rating(co.rating ?? '')}</span>
+              <CoverageRule price={co.price!} value={co.value!} name={co.short_name ?? co.name ?? ''} max={Math.max(1, co.value! / co.price!)} />
+            </a>
+          </> : <div style={{ height: 860 }} aria-busy={!list} />}
+        </Section>
         <Section id="from" title="Where the numbers come from">
           <dl className="origins">
             <div><dt>Past financials</dt><dd>Company annual reports. The latest quarter comes from company presentations or press coverage, as cited in each report</dd></div>
