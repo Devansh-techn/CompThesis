@@ -12,7 +12,8 @@ const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 const ease = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t) }
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-const phone = (w: number) => w <= 820
+/** Words above the picture. Not for a phone on its side, which has room for both. The same line is in landing.css. */
+const phone = (w: number) => w <= 820 && !(innerHeight <= 460 && w >= 560)
 
 /* ---------------------------------------------------------------- the words */
 const SUM: { room: Room; text: string; says: string }[] = [
@@ -49,14 +50,16 @@ function Hero({ onOpen, members }: { onOpen: () => void; members: boolean }) {
   const pick = (r: Room | null) => { if (at.current !== r) { at.current = r; setRoom(r) } }
   useEffect(() => {
     const T = track.current!, P = pin.current!, C = canvas.current!, quiet = calm()
-    let scene: Scene | null = null, alive = true, raf = 0, seen = true, t0 = 0, last = 0, angle = 0, speed = quiet ? 0 : 0.055, push = 0, dropped = quiet, px = 0, py = 0, sx = 0, sy = 0, shown = 0, wide = 0, high = 0, fine = 1, slow = 0
+    let scene: Scene | null = null, alive = true, raf = 0, seen = true, t0 = 0, last = 0, angle = 0, speed = quiet ? 0 : 0.055, push = 0, dropped = quiet, px = 0, py = 0, sx = 0, sy = 0, shown = 0, wide = 0, high = 0, rope = 0, fine = 1, slow = 0
     const w: number[] = ROOMS.map(() => 0)
     const size = () => {
       const W = P.clientWidth, H = P.clientHeight, ar = SCENE.w / SCENE.h, m = phone(W), lo = copy.current!.offsetTop + copy.current!.offsetHeight, hi = sum.current!.offsetTop
       const ch = m ? Math.max(200, Math.min((hi - lo - 6) / 0.9, (W / ar) * 1.16)) : Math.min(H * 1.06, (W * 0.6) / ar), cw = ch * ar, d = Math.max(Math.min(devicePixelRatio || 1, 0.8), Math.min(devicePixelRatio || 1, 1.75) * fine)
-      wide = cw; high = ch
-      Object.assign(C.style, { left: `${m ? W * 0.5 - cw * SCENE.hang : Math.min(W - cw * 0.84, W * 0.742 - cw * SCENE.hang)}px`, top: `${m ? hi - ch * 0.985 : H - ch * 0.992}px`, width: `${cw}px`, height: `${ch}px`, transformOrigin: `${SCENE.hang * 100}% ${m ? -10 : -30}%` })
-      scene?.size(Math.round(cw * d), Math.round(ch * d))
+      const rest = m ? hi - ch * 0.985 : H - ch * 0.992, tall = !m && rest > 0      // a tall window: hang it lower, on a longer string
+      const top = tall ? (scene ? Math.max(0, (H - ch) / 2 - 14) : 0) : rest
+      wide = cw; high = ch; rope = tall && scene ? top : 0
+      Object.assign(C.style, { left: `${m ? W * 0.5 - cw * SCENE.hang : Math.min(W - cw * 0.84, W * 0.742 - cw * SCENE.hang)}px`, top: `${top - rope}px`, width: `${cw}px`, height: `${ch + rope}px`, transformOrigin: `${SCENE.hang * 100}% ${rope - ch * (m ? 0.1 : 0.3)}px` })
+      scene?.size(Math.round(cw * d), Math.round((ch + rope) * d), rope / ch)
     }
     const since = (t: number) => t - t0
     const frame = (t: number) => {
@@ -81,10 +84,10 @@ function Hero({ onOpen, members }: { onOpen: () => void; members: boolean }) {
       if (on !== shown) { shown = on; setLit(on) }
       sx += (px - sx) * e * 0.7; sy += (py - sy) * e * 0.7
       // it is let down on its string, then swings to rest; the pointer nudges it
-      const q = quiet ? 1 : clamp(since(t) / 950), dy = -112 * (1 - q) ** 3
+      const q = quiet ? 1 : clamp(since(t) / 950), dy = -1.12 * (1 - q) ** 3 * (high + rope)
       if (q >= 0.86) dropped = true
       if (dropped && !quiet) { speed += (-angle * 0.0042 + push * 0.01) * step; push *= 0.6; speed *= 0.984 ** step; angle = clamp(angle + speed * step, -1.5, 1.5) }
-      C.style.opacity = String(1 - gone); C.style.transform = `translateY(${dy}%) rotate(${angle.toFixed(3)}deg) scale(${1 + gone * 0.06})`
+      C.style.opacity = String(1 - gone); C.style.transform = `translateY(${dy.toFixed(1)}px) rotate(${angle.toFixed(3)}deg) scale(${1 + gone * 0.06})`
       const hide = 1 - ease((s - 0.05) / 0.1)
       for (const x of [copy.current!, sum.current!]) { x.style.opacity = String(hide); x.style.visibility = hide < 0.02 ? 'hidden' : '' }
       const a = ease((s - 0.38) / 0.08) * (1 - ease((s - 0.6) / 0.07)), b = ease((s - 0.67) / 0.08)
@@ -95,7 +98,7 @@ function Hero({ onOpen, members }: { onOpen: () => void; members: boolean }) {
     const move = (e: PointerEvent) => {
       px = (e.clientX / innerWidth) * 2 - 1; py = (e.clientY / innerHeight) * 2 - 1; push += clamp(e.movementX || 0, -40, 40) * 0.0045
       if (e.target !== C) return
-      const m = SCENE.map, k = Number(m.d[Math.floor((e.offsetY / high) * m.h) * m.w + Math.floor((e.offsetX / wide) * m.w)])
+      const m = SCENE.map, k = Number(m.d[Math.floor(((e.offsetY - rope) / high) * m.h) * m.w + Math.floor((e.offsetX / wide) * m.w)])
       pick(k < 8 ? ROOMS[k] : null)
     }
     const leave = () => pick(null)

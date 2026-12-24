@@ -26,7 +26,7 @@ export const SCENE = data
 const LAMPS = { sales, costs, tax, plants, files, cash, debt, price }
 
 const VS = `#version 300 es
-in vec2 p;out vec2 u;void main(){u=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0,1);}`
+in vec2 p;out vec2 u;uniform float rope;void main(){u=vec2(p.x*.5+.5,(.5-p.y*.5)*(1.+rope)-rope);gl_Position=vec4(p,0,1);}`
 const FS = `#version 300 es
 precision highp float;in vec2 u;out vec4 o;
 uniform sampler2D day,deep,gd,gl1,bd,bl,shade,L[8];uniform float w[8],night,fg,fb;uniform vec2 lean,fall;uniform vec4 gr,br;
@@ -46,7 +46,7 @@ void main(){
  o=vec4(enc(c)*d.a+dark*z*(1.-d.a),d.a+z*(1.-d.a));}`
 
 export type Light = { rooms: number[]; night: number; lean: [number, number]; fall: [number, number]; gears: number; belt: number }
-export type Scene = { draw: (l: Light) => void; size: (w: number, h: number) => void; free: () => void }
+export type Scene = { draw: (l: Light) => void; size: (w: number, h: number, rope: number) => void; free: () => void }
 
 /** Null when the browser cannot draw it; the page then shows a still picture. */
 export async function openScene(canvas: HTMLCanvasElement, wanted: () => boolean): Promise<Scene | null> {
@@ -60,7 +60,7 @@ export async function openScene(canvas: HTMLCanvasElement, wanted: () => boolean
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
   const p = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0)
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
-  const U = Object.fromEntries(['w', 'night', 'lean', 'fall', 'fg', 'fb'].map((n) => [n, gl.getUniformLocation(prog, n)]))
+  const U = Object.fromEntries(['w', 'night', 'lean', 'fall', 'fg', 'fb', 'rope'].map((n) => [n, gl.getUniformLocation(prog, n)]))
   const films = [gearsDay, gearsLamp, beltDay, beltLamp], all = [day, depth, ...films, shade, ...ROOMS.map((r) => LAMPS[r])], kept: WebGLTexture[] = []
   const pictures = await Promise.all(all.map((src) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src })))
   if (!wanted() || gl.isContextLost()) return null
@@ -77,7 +77,8 @@ export async function openScene(canvas: HTMLCanvasElement, wanted: () => boolean
   gl.uniform4fv(gl.getUniformLocation(prog, 'gr'), data.gears); gl.uniform4fv(gl.getUniformLocation(prog, 'br'), data.belt)
   let last = ''
   return {
-    size: (w, h) => { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); last = '' },
+    // in a tall window the canvas reaches above the picture; its top row is only the string, so stretching it makes the string longer
+    size: (w, h, rope) => { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); gl.uniform1f(U.rope, rope); last = '' },
     draw: (l) => {
       const now = [...l.rooms, l.night, ...l.lean, ...l.fall].map((x) => x.toFixed(3)).join() + l.gears + ',' + l.belt
       if (now === last) return           // nothing moved: leave the graphics card alone
