@@ -25,15 +25,16 @@ export function Saying({ tall = false, as: Tag = 'h1' }: { tall?: boolean; as?: 
 
 /** The front page: words and a way in. */
 export function Words() {
-  const acc = useAccount(), shut = acc.ready && !acc.enabled      // a copy without accounts has nothing to sign in to
+  const acc = useAccount(), members = acc.ready && acc.enabled      // a copy without accounts has nothing to sign in to
+  const enter = () => { if (members) location.hash = '/sign-up'; else { acc.open(); location.hash = '/' } }
   const [tall, setTall] = useState(() => innerWidth < 700 && innerHeight > innerWidth)
   useEffect(() => { const f = () => setTall(innerWidth < 700 && innerHeight > innerWidth); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [])
   return (
     <div className="words">
-      <header className="masthead wrap"><Brand />{!shut && acc.ready && <nav aria-label="Main"><a href="#/sign-in">Sign in</a></nav>}</header>
+      <header className="masthead wrap"><Brand />{members && <nav aria-label="Main"><a href="#/sign-in">Sign in</a></nav>}</header>
       <main className="wrap">
         <Saying tall={tall} />
-        {shut ? <button className="cta" onClick={() => { acc.open(); location.hash = '/' }}>Open CompThesis</button> : <a className="cta" href="#/sign-up">Create an account</a>}
+        <button className="cta" onClick={enter}>Open CompThesis</button>
       </main>
     </div>
   )
