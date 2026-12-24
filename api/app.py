@@ -126,7 +126,7 @@ def _by_rule(cid: str) -> bool:
 @lru_cache(maxsize=64)
 def _built(cid: str) -> Dict:
     w = universe.workspace(cid)
-    w["files"] = {k: None for k in NAMES} | ({"model": f"/api/companies/{cid}/files/model"} if w["engine"] in ("fcff", "equity") and w["result"]["value"] is not None else {})
+    w["files"] = {k: None for k in NAMES} | ({"model": f"/api/companies/{cid}/files/model"} if w["engine"] in ("fcff", "equity") and w["result"]["value"] is not None else {}) | ({"onepager": f"/api/companies/{cid}/files/onepager"} if w.get("glance") else {})
     return w
 
 
@@ -242,8 +242,15 @@ def run_case(cid: str, body: CaseBody) -> Dict:
 
 def _made(cid: str, kind: str) -> Response:
     """The workbook of a company modelled by rule, written on request and not kept."""
-    if kind != "model" or not _built(cid)["files"]["model"]:
+    if kind not in ("model", "onepager") or not _built(cid)["files"].get(kind):
         raise HTTPException(404, "There is no such file for this company")
+    if kind == "onepager":
+        from compthesis.summary_pdf import build
+        with tempfile.TemporaryDirectory() as t:
+            with open(build(universe.workspace(cid), os.path.join(t, "s.pdf")), "rb") as f:
+                body = f.read()
+        name = NAMES["onepager"].format(_built(cid)["ticker"].replace("&", "_and_").replace(" ", "_")).replace("One_Pager", "Summary")
+        return Response(body, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
     with tempfile.TemporaryDirectory() as t:
         path = universe.workbook(cid, os.path.join(t, "model.xlsx"))
         with open(path, "rb") as f:

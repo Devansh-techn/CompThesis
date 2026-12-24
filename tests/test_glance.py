@@ -173,3 +173,9 @@ def test_a_lenders_workbook_works_out_the_same_value(tmp_path):
     subprocess.run(["soffice", "--headless", "--calc", "--convert-to", "xlsx:Calc MS Excel 2007 XML", "--outdir", str(tmp_path / "o"), str(p)], check=True, capture_output=True, timeout=180)
     v = load_workbook(tmp_path / "o" / "m.xlsx", data_only=True)["Valuation"]["B36"].value
     assert v == pytest.approx(_get("icicibank")["result"]["value"], abs=0.01)
+
+
+@pytest.mark.parametrize("cid", ["tcs", "icicibank", "kohinoor"])
+def test_every_company_with_filings_has_a_pdf_summary(cid):
+    r = client.get(f"/api/companies/{cid}/files/onepager")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf" and r.content[:5] == b"%PDF-" and len(r.content) > 20000

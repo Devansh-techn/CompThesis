@@ -171,7 +171,7 @@ export function SaleBox({ s, price, value, mine, auto }: { s: Sale; price: numbe
 const PARTS: [RegExp, string, string][] = [[/^Cash flows/, 'solid', 'The next five years'], [/^Net worth today/, 'solid', 'Net worth today'], [/^Profit beyond/, 'pale', 'Extra profit, next five years'], [/^Fade years/, 'hatch', 'The ten years after'], [/^Everything after/, 'wide', 'Everything after that'], [/^(Subsidiaries|Value of subsidiaries)/, 'pale', 'Its subsidiaries']]
 
 /** How the value is put together: what each stretch of the future adds, and the doors to the models behind it. */
-export function Worth({ m, id, mine, auto, excel }: { m: Model; id: string; mine: boolean; auto?: boolean; excel?: string | null }) {
+export function Worth({ m, id, mine, auto, excel, pdf }: { m: Model; id: string; mine: boolean; auto?: boolean; excel?: string | null; pdf?: string | null }) {
   const [ref, seen] = useSeen<HTMLDivElement>()
   const firm = m.engine === 'fcff', r = m.result, who = mine ? 'Your' : auto ? 'The rules’' : 'Our'
   const parts = m.bridge.flatMap((x) => { const p = PARTS.find(([re]) => re.test(x.label)); return p && x.v > 0 ? [{ kind: p[1], label: p[2], v: x.v }] : [] })
@@ -193,7 +193,7 @@ export function Worth({ m, id, mine, auto, excel }: { m: Model; id: string; mine
         <dl>{parts.map((x) => <div key={x.label}><dt><i className={x.kind} aria-hidden="true" />{x.label}</dt><dd className="num">₹{fmt.num(x.v)} crore</dd></div>)}</dl>
       </div>}
       <dl className="facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>
-      <p className="doors"><a className="btn" href={`#/company/${id}/valuation`}>{firm ? 'Open the full DCF' : 'Open the full valuation'}</a>{excel && <a className="btn quiet" href={excel} download>Download the model in Excel</a>}{doors.map(([t, l]) => <a key={t} href={`#/company/${id}/${t}`}>{l}</a>)}</p>
+      <p className="doors"><a className="btn" href={`#/company/${id}/valuation`}>{firm ? 'Open the full DCF' : 'Open the full valuation'}</a>{excel && <a className="btn quiet" href={excel} download>Download the model in Excel</a>}{auto && pdf && <a className="btn quiet" href={pdf} download>PDF summary</a>}{doors.map(([t, l]) => <a key={t} href={`#/company/${id}/${t}`}>{l}</a>)}</p>
     </Section>
   )
 }

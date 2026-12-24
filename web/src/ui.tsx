@@ -152,7 +152,7 @@ export function Docs({ files, asof, auto }: { files: Record<string, string | nul
   const acc = useAccount(), shut = acc.enabled && !!acc.person?.guest
   return (
     <div className="docs">
-      {[['report', 'Research report'], ['onepager', 'One-page summary'], ['model', 'Excel model']].filter(([k]) => !auto || files[k]).map(([k, lab]) => shut ? <a key={k} href="#/sign-up"><Download />{lab}</a> : <a key={k} href={files[k] ?? undefined} download><Download />{lab}</a>)}
+      {[['report', 'Research report'], ['onepager', auto ? 'PDF summary' : 'One-page summary'], ['model', 'Excel model']].filter(([k]) => !auto || files[k]).map(([k, lab]) => shut ? <a key={k} href="#/sign-up"><Download />{lab}</a> : <a key={k} href={files[k] ?? undefined} download><Download />{lab}</a>)}
       {shut && (!auto || files.model) && <span>Files come with a free account</span>}
       {asof && <span className="asof">{asof}</span>}
     </div>
