@@ -64,7 +64,7 @@ function Analysis({ pub, m, localAi }: P & { localAi: boolean }) {
         {ai && <p className="note">{ai.source === 'rules' ? '' : `Worded by the local model ${ai.source.replace('ollama:', '')}. Every figure was checked against the findings. `}{ai.note}</p>}
         {err && <p className="error" role="alert">{err}</p>}
         {localAi && <div><button className="btn" onClick={ask} disabled={busy}>{busy ? 'Asking the local model' : 'Reword with local AI'}</button></div>}
-        <div className="scroll"><table>
+        <div className="scroll" tabIndex={0} role="group" aria-label="Table, scrolls sideways"><table>
           <thead><tr><th scope="col">Year</th><th scope="col" className="t">Area</th><th scope="col" className="t">What moved</th></tr></thead>
           <tbody>{pub.flags.items.map((x, i) => <tr key={i} className={x.severity === 'notable' ? 'total' : ''}><th scope="row">FY{x.year % 100}</th><td className="t">{x.area.charAt(0).toUpperCase() + x.area.slice(1)}</td><td className="t plain">{x.text}</td></tr>)}</tbody>
         </table></div>

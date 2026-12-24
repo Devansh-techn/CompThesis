@@ -60,7 +60,7 @@ const NOTES: { x: number; y: number; title: string; text: string }[] = [
 function Annotated() {
   return (
     <div className="notes">
-      <div className="shot"><div><img src={`${import.meta.env.BASE_URL}shots/forecast.webp`} width={1600} height={1000} loading="lazy" alt="The forecast page for Asian Paints, with volume growth for next year changed" />
+      <div className="shot" tabIndex={0} role="group" aria-label="Picture of the forecast page, scrolls sideways on a phone"><div><img src={`${import.meta.env.BASE_URL}shots/forecast.webp`} width={1600} height={1000} loading="lazy" alt="The forecast page for Asian Paints, with volume growth for next year changed" />
         {NOTES.map((n, i) => <b key={n.title} style={{ left: `${n.x}%`, top: `${n.y}%` }} aria-hidden="true">{i + 1}</b>)}</div></div>
       <ol>{NOTES.map((n, i) => <li key={n.title}><b aria-hidden="true">{i + 1}</b><div><h3>{n.title}</h3><p>{n.text}</p></div></li>)}</ol>
     </div>

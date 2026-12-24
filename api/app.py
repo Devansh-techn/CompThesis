@@ -1,11 +1,12 @@
 """CompThesis web API (FastAPI).
 
 Thin layer over compthesis.workspace: every number comes from the same functions as the Excel model and the PDF report.
-Run:  uvicorn api.app:app --reload        (from the project root; serves web/dist at / when it has been built)
+Run:  uvicorn api.app:app --reload        (from the project root; serves the site too, once web/ has been built)
 """
 from __future__ import annotations
 
 import copy
+import html
 import json
 import os
 import tempfile
@@ -13,9 +14,10 @@ from functools import lru_cache
 from typing import Dict, List, Optional
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -25,12 +27,13 @@ from compthesis.workspace import Case, CaseError, company_workspace, is_bank
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.environ.get("COMPTHESIS_DATA", os.path.join(ROOT, "data"))
 OUT = os.environ.get("COMPTHESIS_OUT", os.path.join(ROOT, "out"))
-# Public hosting: no uploads from strangers and no calls to a local model.
-PUBLIC = os.environ.get("COMPTHESIS_PUBLIC", "").lower() in ("1", "true", "yes")
+# Public hosting: no uploads from strangers and no calls to a local model. Vercel sets VERCEL by itself.
+PUBLIC = os.environ.get("COMPTHESIS_PUBLIC", "").lower() in ("1", "true", "yes") or bool(os.environ.get("VERCEL"))
 FRONT = "asian_paints"                             # the company the landing page follows
+SHARED = {"/", "/api/landing", "/api/companies"}   # and each company's own page, added below
 MEMBERS = [Depends(accounts.signed_in)]            # files and uploads need an account; looking around does not
 
-app = FastAPI(title="CompThesis API", version="0.15")
+app = FastAPI(title="CompThesis API", version="0.16")
 app.add_middleware(GZipMiddleware, minimum_size=2000)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
@@ -44,6 +47,9 @@ async def headers(request, call_next):
     r.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     if request.url.path.startswith("/assets/"):          # file names carry a content hash
         r.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif PUBLIC and request.method == "GET" and r.status_code == 200 and request.url.path in SHARED:
+        # The same for every visitor until the next deployment, so the network edge may answer.
+        r.headers["Cache-Control"] = "public, max-age=0, s-maxage=86400"
     return r
 
 
@@ -103,6 +109,9 @@ def _file_path(cid: str, ticker: str, kind: str) -> Optional[str]:
 
 def _files(cid: str, ticker: str) -> Dict[str, Optional[str]]:
     return {k: f"/api/companies/{cid}/files/{k}" if _file_path(cid, ticker, k) else None for k in NAMES}
+
+
+SHARED |= {f"/api/companies/{cid}" for cid in _company_dirs()}
 
 
 # ------------------------------------------------------------------ endpoints
@@ -258,6 +267,38 @@ async def extract_pdf(file: UploadFile = File(...)) -> Dict:
     }
 
 
-DIST = os.path.join(ROOT, "web", "dist")
-if os.path.isdir(DIST):
-    app.mount("/", StaticFiles(directory=DIST, html=True), name="web")
+# ------------------------------------------------------------------ the pages
+HERE = os.path.dirname(os.path.abspath(__file__))
+SITE = os.path.join(ROOT, "public")               # scripts, fonts and pictures, built by web/
+
+
+def _page(name: str) -> Optional[str]:
+    path = os.path.join(HERE, name)
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+PAGE, LOST = _page("page.html"), _page("404.html")
+
+
+@app.get("/", include_in_schema=False)
+def front_page(request: Request) -> HTMLResponse:
+    """Link previews need the picture's full address, which depends on where the site is running."""
+    if PAGE is None:
+        raise HTTPException(503, "The site has not been built. Run: cd web && npm install && npm run build")
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme).split(",")[0]
+    here = html.escape(f"{proto}://{request.url.netloc}", quote=True)
+    return HTMLResponse(PAGE.replace('content="/share.png"', f'content="{here}/share.png"').replace('content="/"', f'content="{here}/"'))
+
+
+@app.exception_handler(404)
+async def not_found(request: Request, e: HTTPException):
+    if request.url.path.startswith("/api/") or LOST is None:
+        return await http_exception_handler(request, e)
+    return HTMLResponse(LOST, 404)
+
+
+if os.path.isdir(SITE):                            # on Vercel its own network serves these, and the folder is not here
+    app.mount("/", StaticFiles(directory=SITE), name="site")

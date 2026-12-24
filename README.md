@@ -107,15 +107,19 @@ All of it comes from `compthesis/workspace.py`, which only arranges what the eng
 
 ### Hosting
 
-`render.yaml` and `Dockerfile` deploy the app as one container (Render: New > Blueprint > this repository). With
-`COMPTHESIS_PUBLIC=1`, set in both files, PDF upload and the local-AI button are switched off. Free Render services
-sleep after 15 minutes without visitors, and the next visit takes about a minute to wake them.
+`vercel.json` and `pyproject.toml` hold everything Vercel needs: import the repository, change nothing, deploy. The function
+runs in Mumbai (`bom1`). `public/` (built by `web/`, committed) is served by Vercel's own network, and `api/page.html` by the
+app, which fills in the site's address for link previews. PDF upload and the local-AI button switch themselves off there.
+To check a change the way Vercel will build it: `npx vercel build`.
 
-For accounts, create a Supabase project, put its URL and publishable key in the two Render variables, and in Supabase >
-Authentication > URL Configuration set the site's address as Site URL and as a redirect URL. Supabase's built-in email
-sender is for testing only; connect your own SMTP before opening sign-up to others.
+`Dockerfile` and `render.yaml` do the same as one container on Render or anywhere else (`COMPTHESIS_PUBLIC=1`).
 
-After changing the design or colours, retake the landing page's picture of the app: `python web/scripts/shots.py`.
+After changing anything in `web/`, run `cd web && npm run build` and commit `public/` and `api/page.html`. After changing the
+design, the colours or a published price, retake the pictures first: `python web/scripts/shots.py`.
+
+For accounts, create a Supabase project, set `SUPABASE_URL` and `SUPABASE_KEY` (the publishable key) on the host, and in
+Supabase > Authentication > URL Configuration set the site's address as Site URL and as a redirect URL. Supabase's built-in
+email sender is for testing only; connect your own SMTP before opening sign-up to others.
 
 ## Banks (residual-income engine)
 

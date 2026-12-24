@@ -1,0 +1,20 @@
+# What the hosted app runs on. For development, install requirements.txt instead.
+[project]
+name = "compthesis"
+version = "0.16.0"
+description = "Equity valuation for Indian listed companies, from the annual report to one share"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.168.4",
+    "uvicorn==0.54.0",
+    "python-multipart==0.0.32",
+    "Jinja2==3.1.6",
+    "openpyxl==3.1.5",
+]
+
+[tool.vercel]
+entrypoint = "api.app:app"
+
+# The built pages hold nothing private, so the network edge serves them without waking the server.
+[tool.vercel.fastapi.static]
+cdn = true

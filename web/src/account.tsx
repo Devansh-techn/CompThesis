@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { AuthClient, Session } from '@supabase/auth-js'
+import type { GoTrueClient, Session } from '@supabase/auth-js'
 import { api, type Accounts } from './api'
 
 /** Accounts: Supabase checks the password, our server keeps the session. No accounts configured means an open copy, as on your own computer. */
@@ -26,7 +26,7 @@ const firstError = (() => {
 })()
 
 export function AccountProvider({ accounts, children }: { accounts: Accounts | null | undefined; children: ReactNode }) {
-  const client = useRef<AuthClient | null>(null)
+  const client = useRef<GoTrueClient | null>(null)
   const [ready, setReady] = useState(false)
   const [person, setPerson] = useState<Person | null>(null)
   const [google, setGoogle] = useState(false)

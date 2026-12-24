@@ -1,6 +1,6 @@
-# Only what the hosted web app needs (see Dockerfile). Development: requirements.txt
+# Only what the hosted web app needs (Vercel reads pyproject.toml: keep the two the same). Development: requirements.txt
 fastapi==0.168.4
 uvicorn==0.54.0
 python-multipart==0.0.32
 Jinja2==3.1.6
-matplotlib==3.11.2
+openpyxl==3.1.5

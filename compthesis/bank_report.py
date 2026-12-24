@@ -14,7 +14,6 @@ from typing import Dict
 
 from jinja2 import Environment
 
-from . import report_charts as ch
 from .bank import implied_cost_of_equity, implied_long_run_roe, load_bank, sensitivity, value_bank
 from .bank_peers import load_peers, metrics
 from .report import CSS, cover_png, to_pdf
@@ -216,6 +215,7 @@ def _peer_rows(d):
 
 
 def charts(d: BankReportData) -> Dict[str, str]:
+    from . import report_charts as ch      # matplotlib: only needed to build a PDF, so the web app does without it
     out = {}
     last = d.prices[-1][0]
     yr = [x for x in d.prices if x[0] >= last - dt.timedelta(days=365) and x[2]]

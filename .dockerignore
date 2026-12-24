@@ -1,7 +1,8 @@
 .git
 **/__pycache__
 **/node_modules
-web/dist
+public
+api/page.html
 out
 data/*/sources
 tests

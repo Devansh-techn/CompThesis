@@ -17,7 +17,6 @@ from typing import Dict, List, Optional
 
 from jinja2 import Environment
 
-from . import report_charts as ch
 from .analytics import implied_growth_cagr, implied_terminal_growth, implied_wacc, multiples
 from .comps import implied_values, load_peers, medians, peer_rows, ranges, subject_row
 from .forecast import forecast
@@ -289,6 +288,7 @@ def segment_table(d: ReportData) -> Dict:
 
 # ---------------------------------------------------------------- charts
 def charts(d: ReportData) -> Dict[str, str]:
+    from . import report_charts as ch      # matplotlib: only needed to build a PDF, so the web app does without it
     out = {}
     last = d.prices[-1][0]
     yr = [x for x in d.prices if x[0] >= last - dt.timedelta(days=365) and x[2]]

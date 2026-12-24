@@ -94,9 +94,10 @@ function Pages({ features, down }: { features: Features | null; down: string | n
   const inside = !!acc.person, member = inside && !acc.person?.guest, guarded = view.kind === 'company' || view.kind === 'models' || view.kind === 'extract'
   useEffect(() => {
     if (!acc.ready) return
+    if (!inside && guarded && !acc.enabled) { acc.open(); return }     // nothing to sign in to: a shared link opens straight away
     if (!inside && guarded) { next.current = location.hash.replace(/^#/, ''); location.replace('#/sign-in') }
     if (member && view.kind === 'account' && view.mode !== 'reset') location.replace(`#${next.current}`)
-  }, [acc.ready, inside, member, guarded, view])
+  }, [acc, inside, member, guarded, view])
   const account = view.kind === 'account' && !(member && view.mode !== 'reset') ? view.mode : null
   useEffect(() => {
     if (inside && !account) return
@@ -130,13 +131,13 @@ function Inside({ view, features }: { view: View; features: Features | null }) {
   return (
     <>
       {err ? (
-        <div className="cover wait"><div className="wrap">{top}<p className="error" role="alert">The server did not answer ({err}). If you run CompThesis yourself, start it with: uvicorn api.app:app. Otherwise wait a minute and reload the page.</p></div></div>
+        <div className="cover wait"><div className="wrap">{top}<p className="error" role="alert">The server did not answer ({err}). {/^(localhost|127\.)/.test(location.hostname) ? 'Start it with: uvicorn api.app:app' : 'Wait a minute, then reload the page.'}</p></div></div>
       ) : view.kind === 'home' ? <Home top={top} list={list} />
         : view.kind === 'models' ? <ModelsPage top={top} list={list} extract={!!features?.extract} />
         : view.kind === 'extract' ? <ExtractView top={top} enabled={features?.extract ?? null} />
           : !list ? <div className="cover wait"><div className="wrap">{top}</div></div>
             : !co || co.error ? <div className="cover wait"><div className="wrap">{top}<p className="error" role="alert">{co?.error ? `This company’s model did not load: ${co.error}` : 'There is no company at this address. Pick one from the Companies menu.'}</p></div></div>
-              : <CompanyPage key={co.id} id={co.id} tab={view.tab} co={co} top={top} localAi={!!features?.local_ai && !(acc.enabled && acc.person?.guest)} />}
+              : view.kind === 'company' && <CompanyPage key={co.id} id={co.id} tab={view.tab} co={co} top={top} localAi={!!features?.local_ai && !(acc.enabled && acc.person?.guest)} />}
       <footer><div className="wrap">
         {co && others.length > 0 && <p style={{ marginBottom: 16, color: 'var(--ink)' }}>Read next: {others.map((c, i) => <span key={c.id}>{i > 0 && ' or '}<a href={`#/company/${c.id}`}>{c.short_name ?? c.name}</a></span>)}</p>}
         {features?.extract && <p><a href="#/extract">Read a filing</a> of your own</p>}

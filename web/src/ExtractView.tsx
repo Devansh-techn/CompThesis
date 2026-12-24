@@ -54,7 +54,7 @@ export function ExtractView({ top, enabled }: { top: ReactNode; enabled: boolean
           </Section>
           {Object.entries(res.statements).map(([kind, rows]) => (
             <Section key={kind} id={`x-${kind}`} title={TITLES[kind]} note={`Page ${res.pages[kind].join(', ')}. ${res.unmatched[kind] ? `${res.unmatched[kind]} other lines, such as subtotals, were read but not used.` : ''}`}>
-              <div className="scroll"><table>
+              <div className="scroll" tabIndex={0} role="group" aria-label="Table, scrolls sideways"><table>
                 <thead><tr><th scope="col">Line</th><th scope="col" className="t">As printed</th><th scope="col">Page</th><th scope="col">FY{res.years[0] % 100}</th><th scope="col">FY{res.years[1] % 100}</th></tr></thead>
                 <tbody>{rows.map((r) => <tr key={r.key}><td>{words(r.key)}</td><td className="t">{r.label}</td><td>{r.page}</td><td>{fmt.num(r.current, 2)}</td><td>{fmt.num(r.prior, 2)}</td></tr>)}</tbody>
               </table></div>

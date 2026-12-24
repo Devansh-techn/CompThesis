@@ -56,7 +56,7 @@ export function Table({ t, head = '₹ crore', caption }: { t: Grid2; head?: str
   const fc = (i: number) => (t.fc != null && t.fc > 0 && i >= t.fc ? 'fc' : '')
   const feeds = t.rows.some((r) => r.feeds)
   return (
-    <div className="scroll"><table>
+    <div className="scroll" tabIndex={0} role="group" aria-label="Table, scrolls sideways"><table>
       <caption className="sr">{caption ?? t.title}</caption>
       <thead><tr><th scope="col">{head}</th>{t.cols.map((c, i) => <th scope="col" key={c + i} className={fc(i)}>{c}{fc(i) && <span className="sr"> forecast</span>}</th>)}{feeds && <th scope="col" className="t feeds">Goes into</th>}</tr></thead>
       <tbody>{t.rows.map((r, k) => (
@@ -103,7 +103,7 @@ export function DriverTable({ rows, hist, years, onSet, open }: { rows: Driver[]
   const isOpen = (k: string) => mine[k] ?? open
   useEffect(() => setMine({}), [open])
   return (
-    <div className="scroll"><table className="drivers"><colgroup><col className="first" />{hist.map((y, i) => <col key={y} className={i < hist.length - 1 ? 'past' : ''} />)}{years.map((y) => <col key={y} />)}</colgroup>
+    <div className="scroll" tabIndex={0} role="group" aria-label="Table, scrolls sideways"><table className="drivers"><colgroup><col className="first" />{hist.map((y, i) => <col key={y} className={i < hist.length - 1 ? 'past' : ''} />)}{years.map((y) => <col key={y} />)}</colgroup>
       <thead><tr><th scope="col">Assumption</th>{hist.map((h, i) => <th scope="col" key={h} className={i < hist.length - 1 ? 'past' : ''}>{h}</th>)}{years.map((y) => <th scope="col" key={y} className="fc">{y}<span className="sr"> forecast</span></th>)}</tr></thead>
       <tbody>{rows.map((d) => (
         <Fragment key={d.key}>
@@ -217,7 +217,7 @@ export function Heat({ h, price }: { h: HeatT; price: number }) {
   return (
     <div>
       <h3>{h.title}</h3>
-      <div className="scroll"><table className="heat">
+      <div className="scroll" tabIndex={0} role="group" aria-label="Table, scrolls sideways"><table className="heat">
         <thead><tr><th scope="col">{h.corner}</th>{h.cols.map((c, i) => <th scope="col" key={i}>{fmt.by(h.cf, c)}</th>)}</tr></thead>
         <tbody>{h.grid.map((row, ri) => (
           <tr key={ri}><th scope="row">{fmt.by(h.rf, h.rows[ri])}</th>{row.map((v, ci) => {
