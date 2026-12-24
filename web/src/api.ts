@@ -48,7 +48,7 @@ export type Published = Model & {
   reported: Grid2[]; reported_basis: string; segment_source: string | null
   flags: { items: { year: number; area: string; severity: string; text: string }[]; text: string } | null
   files: Record<string, string | null>; price_date: string | null; glance: GlanceT | null
-  market: { meta?: { fifty_two_week_high?: number | null; fifty_two_week_low?: number | null }; prices?: Prices; source?: string }
+  market: { meta?: { fifty_two_week_high?: number | null; fifty_two_week_low?: number | null }; prices?: Prices; source?: string; index?: string }
   content: { headline?: string; subtitle?: string; sector?: string; short_name?: string; thesis?: { title: string; text: string }[]
     risks_upside?: string[]; risks_downside?: string[]; monitorables?: string[]; error?: string }
 }
@@ -67,8 +67,8 @@ export type Story = {
 export type Landing = { story: Story; companies: { id: string; name: string; price: number; value: number; method: string; cover: string | null }[]; reader: { matched: number; total: number } }
 
 /** One company in the list of all of them. `need` is the yearly growth, for ten years, that would make the price fair. */
-export type Row1 = { id: string; sym: string; name: string; ind: string | null; kind: string | null; price: number | null; value: number | null; mcap: number | null; need: number | null }
-export type Universe = { rows: Row1[]; date: string | null; full: string[]; middle: number | null; models: number }
+export type Row1 = { id: string; cc?: 'IN' | 'US'; date?: string | null; sym: string; name: string; ind: string | null; kind: string | null; price: number | null; value: number | null; mcap: number | null; need: number | null }
+export type Universe = { rows: Row1[]; date: string | null; full: string[]; middle: number | null; middle_us?: number | null; models: number }
 
 export type Extraction = {
   years: number[]; unit: string; pages: Record<string, string[]>
@@ -91,7 +91,7 @@ async function j<T>(r: Response): Promise<T> {
 }
 
 export const api = {
-  universe: () => fetch('/api/universe').then(j<{ cols: string[]; rows: unknown[][]; date: string | null; full: string[]; middle: number | null; models: number }>).then((u): Universe => ({ ...u, rows: u.rows.map((r) => Object.fromEntries(u.cols.map((c, i) => [c, r[i]])) as Row1) })),
+  universe: () => fetch('/api/universe').then(j<{ cols: string[]; rows: unknown[][]; date: string | null; full: string[]; middle: number | null; middle_us?: number | null; models: number }>).then((u): Universe => ({ ...u, rows: u.rows.map((r) => Object.fromEntries(u.cols.map((c, i) => [c, r[i]])) as Row1) })),
   companies: () => fetch('/api/companies').then(j<CompanyListItem[]>),
   company: (id: string) => fetch(`/api/companies/${id}`).then(j<Published>),
   run: (id: string, c: Case, signal?: AbortSignal) =>
@@ -108,16 +108,26 @@ export const api = {
 }
 
 const minus = (t: string) => t.replace('-', '\u2212')
-const loc = (x: number, d: number) => x.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d })
+/** The market the page is showing. Indian companies read in rupees and crore with Indian grouping, US ones in dollars and millions. */
+type Mk = { s: string; u: string; l: string; cc: 'IN' | 'US' }
+const MARKETS: Record<'IN' | 'US', Mk> = { IN: { s: '₹', u: 'crore', l: 'en-IN', cc: 'IN' }, US: { s: '$', u: 'million', l: 'en-US', cc: 'US' } }
+let CUR: Mk = MARKETS.IN
+/** Set by the company page before it draws, so every figure under it speaks the company's currency. */
+export function setMarket(cc?: string | null) { CUR = MARKETS[cc === 'US' ? 'US' : 'IN'] }
+export const market = () => CUR
+/** "₹ crore" or "$ million". */
+export const unit = (cc?: string | null) => { const m = cc ? MARKETS[cc === 'US' ? 'US' : 'IN'] : CUR; return `${m.s}\u00a0${m.u}` }
+const mk = (cc?: string | null) => (cc ? MARKETS[cc === 'US' ? 'US' : 'IN'] : CUR)
+const loc = (x: number, d: number, cc?: string | null) => x.toLocaleString(mk(cc).l, { minimumFractionDigits: d, maximumFractionDigits: d })
 
 export const fmt = {
   pct: (x: number | null | undefined, d = 1) => (x == null || Number.isNaN(x) ? '–' : minus(`${(x * 100).toFixed(d)}%`)),
   pp: (x: number, d = 1) => (Math.abs(x) < 1e-9 ? 'as set' : `${x > 0 ? '+' : '\u2212'}${Math.abs(x * 100).toFixed(d)} pts`),
-  /** Rupees a share: whole ones from ₹100 up, with paise below that. */
-  inr: (x: number | null | undefined, d = x != null && x !== 0 && Math.abs(x) < 100 ? 2 : 0) => (x == null ? '–' : `${x < 0 ? '\u2212' : ''}₹${loc(Math.abs(x), d)}`),
+  /** Money a share: whole units from 100 up, with paise or cents below that. */
+  inr: (x: number | null | undefined, d = x != null && x !== 0 && Math.abs(x) < 100 ? 2 : 0, cc?: string | null) => (x == null ? '–' : `${x < 0 ? '\u2212' : ''}${mk(cc).s}${loc(Math.abs(x), d, cc)}`),
   /** Prices keep their paise when they have any. */
-  price: (x: number | null | undefined) => (x == null ? '–' : `₹${loc(x, Number.isInteger(x) ? 0 : 2)}`),
-  num: (x: number | null | undefined, d = 0) => (x == null ? '–' : minus(loc(Math.abs(x) < 0.5 * 10 ** -d ? 0 : x, d))),
+  price: (x: number | null | undefined, cc?: string | null) => (x == null ? '–' : `${mk(cc).s}${loc(x, Number.isInteger(x) ? 0 : 2, cc)}`),
+  num: (x: number | null | undefined, d = 0, cc?: string | null) => (x == null ? '–' : minus(loc(Math.abs(x) < 0.5 * 10 ** -d ? 0 : x, d, cc))),
   date: (s: string) => new Date(`${s}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
   rating: (r: string | null | undefined) => (r ? r.charAt(0) + r.slice(1).toLowerCase() : ''),
   /** Format codes shared with the server: n0 p1 x2 d0 r0 y0 pp. */
@@ -128,3 +138,8 @@ export const fmt = {
     return k === 'p' ? fmt.pct(x, d) : k === 'x' ? minus(`${x.toFixed(d)}x`) : k === 'r' ? fmt.inr(x, d) : k === 'y' ? `${x}` : fmt.num(x, d)
   },
 }
+
+/** The currency sign of the page's market. */
+export const R = () => CUR.s
+/** The unit of the page's market: crore or million. */
+export const U = () => CUR.u

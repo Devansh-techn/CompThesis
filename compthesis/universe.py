@@ -15,7 +15,7 @@ import os
 import statistics
 from typing import Dict, List, Optional
 
-from . import equity as eqm, glance as gl
+from . import equity as eqm, glance as gl, money
 from .auto import N, Auto, _fy as fy, _list, _pc, crore, model
 from .filings import FORMS
 from .valuation import wacc
@@ -24,6 +24,12 @@ from .workspace import (BANK_INPUTS, Case, CaseError, STEP, _bound, _check, _fiv
 DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "universe")
 SOURCE = "https://nsearchives.nseindia.com/corporate/"
 SHARDS = 64
+US_DATA, US_SHARDS = os.path.join(os.path.dirname(DATA), "us"), 16
+US_LABELS = {"CostOfMaterialsConsumed": "Cost of sales", "OtherExpenses": "Research, selling, admin and other operating costs", "OtherIncome": "Other income, net",
+             "FinanceCosts": "Interest expense", "EquityShareCapital": "Common stock, at par", "OtherEquity": "Paid-in capital, retained earnings and other",
+             "OtherNoncurrentFinancialLiabilities": "Operating lease liabilities, long-term", "BorrowingsNoncurrent": "Long-term debt and finance leases",
+             "BorrowingsCurrent": "Short-term debt and debt due within a year", "TradePayablesCurrent": "Accounts payable", "TradeReceivablesCurrent": "Accounts receivable",
+             "ProceedsFromIssuingShares": "Raised by issuing shares and options", "ProfitBeforeTax": "Profit before tax"}
 FULL = {"asianpaint": "asian_paints", "pidilitind": "pidilite", "hdfcbank": "hdfc_bank"}     # researched by hand; the automatic record steps aside
 KIND = {"ordinary": "Company", "bank": "Bank", "nbfc": "Lender or financial company", "life": "Life insurer", "general": "General insurer"}
 
@@ -68,40 +74,56 @@ def _amend(rec: Dict, fix: Dict) -> None:
 
 
 def record(cid: str) -> Optional[Dict]:
-    return _load(_shard(cid), DATA).get(cid) if cid else None
+    if not cid:
+        return None
+    if cid.startswith("us-"):
+        return _load(sum(map(ord, cid)) % US_SHARDS, US_DATA).get(cid)
+    return _load(_shard(cid), DATA).get(cid)
 
 
-@functools.lru_cache(maxsize=1)
-def _market() -> Dict:
+def us_records() -> List[Dict]:
+    return [r for i in range(US_SHARDS) for r in _load(i, US_DATA).values()]
+
+
+@functools.lru_cache(maxsize=2)
+def _market(cc: str = "IN") -> Dict:
+    if cc == "US":
+        p = os.path.join(US_DATA, "market.json")
+        mk = json.load(open(p)) if os.path.exists(p) else {"weeks": [], "index": []}
+        return {"weeks": mk["weeks"], "nifty": mk["index"], "last": mk["weeks"][-1] if mk["weeks"] else None}
     p = os.path.join(DATA, "market.json")
     return json.load(open(p)) if os.path.exists(p) else {"weeks": [], "nifty": [], "last": None}
 
 
 @functools.lru_cache(maxsize=1)
 def index() -> List[Dict]:
-    p = os.path.join(DATA, "index.json.gz")
-    return json.loads(gzip.open(p).read()) if os.path.exists(p) else []
+    """Every company, India first by size, then the US. US rows carry cc "US"; their money is in US$ million."""
+    rows = []
+    for base in (DATA, US_DATA):
+        p = os.path.join(base, "index.json.gz")
+        rows += json.loads(gzip.open(p).read()) if os.path.exists(p) else []
+    return rows
 
 
-@functools.lru_cache(maxsize=1)
-def _ratios() -> List[float]:
-    return sorted(r["value"] / r["price"] for r in index() if r.get("value") and r.get("price"))
+@functools.lru_cache(maxsize=2)
+def _ratios(cc: str = "IN") -> List[float]:
+    return sorted(r["value"] / r["price"] for r in index() if r.get("value") and r.get("price") and (r.get("cc") or "IN") == cc)
 
 
-def middle() -> Optional[float]:
+def middle(cc: str = "IN") -> Optional[float]:
     """The value the rules give the middle company, as a share of its price. It says how strict the rules are."""
-    return round(statistics.median(_ratios()), 3) if _ratios() else None
+    return round(statistics.median(_ratios(cc)), 3) if _ratios(cc) else None
 
 
 def price_date() -> Optional[str]:
     return _market()["last"]
 
 
-def _place(value: Optional[float], price: Optional[float]) -> Optional[Dict]:
-    v = _ratios()
+def _place(value: Optional[float], price: Optional[float], cc: str = "IN") -> Optional[Dict]:
+    v = _ratios(cc)
     if not v or not value or not price:
         return None
-    return {"below": round(sum(x < value / price for x in v) / len(v), 3), "middle": middle(), "n": len(v)}
+    return {"below": round(sum(x < value / price for x in v) / len(v), 3), "middle": middle(cc), "n": len(v)}
 
 
 # ---------------------------------------------------------------- shared parts of every payload
@@ -118,11 +140,13 @@ def _filings(rec: Dict) -> str:
 def _filed(rec: Dict) -> List[Dict]:
     """The three statements as the company typed them into the exchange's form."""
     out, ys = [], [y for y in rec["years"]]
-    src = [{"year": int(y["end"][:4]), "text": f"{'Consolidated' if rec['basis'] == 'C' else 'Standalone'} results for the year to {_day(y['end'])}{', audited' if y['aud'] == 'A' else ''}", "url": SOURCE + y["url"]} for y in ys]
+    us = rec.get("cc") == "US"
+    src = [{"year": int(y["end"][:4]), "text": f"Annual report on form 10-K for the year to {_day(y['end'])}, audited" if us else f"{'Consolidated' if rec['basis'] == 'C' else 'Standalone'} results for the year to {_day(y['end'])}{', audited' if y['aud'] == 'A' else ''}",
+            "url": y["url"] if y["url"].startswith("http") else SOURCE + y["url"]} for y in ys]
     src += [{"year": int(y["end"][:4]), "text": f"Correction to {fy(int(y['end'][:4]))}. {y['amended']['why']}", "url": y["amended"]["url"], "fix": True} for y in ys if y.get("amended")]
     for sec, tags in FORMS[rec["kind"]].items():
         part = "B" if sec == "Balance sheet" else "P"
-        rows = [_row(name, [y[part].get(tag) for y in ys], "n0", "total" if total else None) for tag, name, total in tags if any(y[part].get(tag) for y in ys)]
+        rows = [_row(US_LABELS.get(tag, name) if us else name, [y[part].get(tag) for y in ys], "n0", "total" if total else None) for tag, name, total in tags if any(y[part].get(tag) for y in ys)]
         if rows:
             out.append({"title": sec, "cols": [fy(int(y["end"][:4])) for y in ys], "fc": None, "rows": rows, "sources": src})
     seg = ys[-1].get("seg") or []
@@ -134,12 +158,13 @@ def _filed(rec: Dict) -> List[Dict]:
 
 
 def _prices(rec: Dict) -> Dict:
-    m, mk = rec.get("m"), _market()
+    us = rec.get("cc") == "US"
+    m, mk = rec.get("m"), _market("US" if us else "IN")
     if not m:
         return {}
     pr = [{"date": d, "close": c, "index": x} for d, c, x in zip(mk["weeks"], m["wk"], mk["nifty"]) if c is not None]
-    return {"meta": {"fifty_two_week_high": m["hi"], "fifty_two_week_low": m["lo"]}, "prices": pr if len(pr) > 8 else [],
-            "source": "Weekly closes from the NSE's daily files, adjusted for splits and bonuses, both starting at 100."}
+    return {"meta": {"fifty_two_week_high": m["hi"], "fifty_two_week_low": m["lo"]}, "prices": pr if len(pr) > 8 else [], "index": "S&P 500" if us else "Nifty 50",
+            "source": "Weekly closes from Yahoo Finance, adjusted for splits, against the S&P 500, both starting at 100." if us else "Weekly closes from the NSE's daily files, adjusted for splits and bonuses, both starting at 100."}
 
 
 def _ties(a: Auto) -> List[Dict]:
@@ -212,7 +237,8 @@ def _peers(a: Auto, row: Optional[Dict], value: Optional[float]) -> Optional[Dic
     if not ind or not row or not row.get("mcap"):
         return None
     kinds = ("ordinary",) if a.h.kind == "ordinary" else ("bank",) if a.h.kind == "bank" else ("nbfc", "general", "life")
-    pool = [x for x in index() if x["ind"] == ind and x["kind"] in kinds and x["id"] != a.rec["id"] and x.get("mcap") and x.get("pb")]
+    cc = a.rec.get("cc") or "IN"
+    pool = [x for x in index() if (x.get("cc") or "IN") == cc and x["ind"] == ind and x["kind"] in kinds and x["id"] != a.rec["id"] and x.get("mcap") and x.get("pb")]
     pool.sort(key=lambda x: abs(math.log(x["mcap"] / row["mcap"])))
     pick = sorted(pool[:8], key=lambda x: -x["mcap"])
     if len(pick) < 3:
@@ -234,7 +260,7 @@ def _peers(a: Auto, row: Optional[Dict], value: Optional[float]) -> Optional[Dic
             if f(q[0]) > 0:
                 imp.append({"label": lab, "low": _r(f(q[0]), 2), "mid": _r(f(q[1]), 2), "high": _r(f(q[2]), 2)})
     return {"cols": [x[1] for x in keys], "fs": [x[2] for x in keys], "rows": rows, "implied": imp,
-            "note": f"The {len(pick)} companies nearest in market value that the NSE files under {ind}. The industry is broad, so some are not true rivals. Prices are of {_day(a.rec['m']['date'])}, results of the last full year. Bars run across the middle half of the group.", "sources": []}
+            "note": f"The {len(pick)} companies nearest in market value that {'the SEC codes as' if cc == 'US' else 'the NSE files under'} {ind}. The industry is broad, so some are not true rivals. Prices are of {_day(a.rec['m']['date'])}, results of the last full year. Bars run across the middle half of the group.", "sources": []}
 
 
 def _glance(a: Auto) -> Optional[Dict]:
@@ -270,7 +296,7 @@ def _head(a: Auto, engine: str, method: str) -> Dict:
 def _static(a: Auto, headline: str) -> Dict:
     rec = a.rec
     m = rec.get("m")
-    return {"reported": _filed(rec) if rec["years"] else [], "reported_basis": f"{'Consolidated' if rec['basis'] == 'C' else 'Standalone'} results filed with the NSE, in ₹ crore" + (". Older filings have no balance sheet in this form" if rec["years"] and not rec["years"][0]["B"] else ""), "segment_source": None,
+    return {"reported": _filed(rec) if rec["years"] else [], "reported_basis": ("Consolidated figures from its 10-K reports to the SEC (US GAAP), in US$ million. When a later report restates a year, the later figure is used" if rec.get("cc") == "US" else f"{'Consolidated' if rec['basis'] == 'C' else 'Standalone'} results filed with the NSE, in ₹ crore") + (". Older filings have no balance sheet in this form" if rec["years"] and not rec["years"][0]["B"] else ""), "segment_source": None,
             "flags": None, "glance": _glance(a), "market": _prices(rec), "files": {}, "price_date": m["date"] if m else None,
             "content": {"headline": headline, "subtitle": None, "sector": rec.get("industry") or KIND.get(rec.get("kind") or "", "Company"), "short_name": rec["name"], "thesis": _story(a), "risks_upside": [], "risks_downside": [], "monitorables": []}}
 
@@ -280,9 +306,11 @@ def workspace(cid: str, case: Optional[Case] = None, static: bool = True) -> Dic
     rec = record(cid)
     if rec is None:
         raise KeyError(cid)
-    a = model(rec)
-    out = {"none": _none, "fcff": _fcff, "equity": _equity}[a.engine](a, case or Case(), static)
-    return out
+    with money.market(rec.get("cc")):
+        a = model(rec)
+        out = {"none": _none, "fcff": _fcff, "equity": _equity}[a.engine](a, case or Case(), static)
+        out["currency"], out["unit"], out["country"] = money.code(), money.unit(), rec.get("cc") or "IN"
+        return money.localise(out)
 
 
 def _none(a: Auto, case: Case, static: bool) -> Dict:
@@ -391,7 +419,7 @@ def _fcff(a: Auto, case: Case, static: bool) -> Dict:
         if ratio > 3 or ratio < 1 / 3:
             out["caveats"] = [f"The value is {'more than three times' if ratio > 3 else 'less than a third of'} the price. When the two are this far apart, the rules have usually missed something the market knows."] + a.caveats
         head = f"To be worth today's price, sales must grow {_pc(need['v'], 0)} a year for ten years." if need and need["v"] > 0 else ""
-    out["place"] = _place(r["value"], r["price"])
+    out["place"] = _place(r["value"], r["price"], a.rec.get("cc") or "IN")
     if static:
         fl = out.get("flags")
         out.update(_static(a, head))
@@ -534,7 +562,7 @@ def _equity(a: Auto, case: Case, static: bool) -> Dict:
         out["sale"], out["needs"] = None, [x for x in out["needs"] if "whole business" not in x["what"]]
     elif val / price > 3 or val / price < 1 / 3:
         out["caveats"] = [f"The value is {'more than three times' if val > price else 'less than a third of'} the price. When the two are this far apart, the rules have usually missed something the market knows."] + a.caveats
-    out["place"] = _place(out["result"]["value"], price)
+    out["place"] = _place(out["result"]["value"], price, a.rec.get("cc") or "IN")
     if static:
         out.update(_static(a, head))
     return out
@@ -544,6 +572,36 @@ def _equity(a: Auto, case: Case, static: bool) -> Dict:
 
 def workbook(cid: str, path: str) -> str:
     """The Excel model of an automatic company, formulas live. Made when it is asked for; nothing is stored."""
+    rec = record(cid)
+    with money.market((rec or {}).get("cc")):
+        return _workbook(cid, path)
+
+
+def _dollars(path: str) -> str:
+    """A workbook written in rupee words, reworded for a US company. Formulas and figures are left as they are."""
+    import openpyxl
+    wb = openpyxl.load_workbook(path)
+    swap = [("INR crore", "US$ million"), ("INR", "USD"), ("(cr)", "(mn)"), (" crore", " million"), ("₹", "$"), ("the NSE", "the SEC"), ("paise", "cents")]
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for c in row:
+                if isinstance(c.value, str) and not c.value.startswith("="):
+                    v = c.value
+                    for a, b in swap:
+                        v = v.replace(a, b)
+                    c.value = money.words(v)
+                if "₹" in (c.number_format or ""):
+                    c.number_format = c.number_format.replace("₹", "$")
+    wb.save(path)
+    return path
+
+
+def _workbook(cid: str, path: str) -> str:
+    out = _workbook_inr(cid, path)
+    return _dollars(out) if money.us() else out
+
+
+def _workbook_inr(cid: str, path: str) -> str:
     from .analytics import implied_growth_cagr, implied_terminal_growth, implied_wacc, operating_grid
     from .excel import export_workbook
     from .forecast import forecast
@@ -563,15 +621,20 @@ def workbook(cid: str, path: str) -> str:
              "implied_g": implied_terminal_growth(fin, p.valuation), "cagr_years": 10, "price_at_export": p.valuation.price}
     src = a.rec["years"]
     lines = ["This model was built by rule from the company's own filings. Nobody has reviewed it, so it carries no rating. For education only, not investment advice."] + [
-        f"FY{y['end'][2:4]}: {SOURCE}{y['url']}" for y in src] + [f"Note: {c}" for c in a.caveats]
+        f"FY{y['end'][2:4]}: {y['url'] if y['url'].startswith('http') else SOURCE + y['url']}" for y in src] + [f"Note: {c}" for c in a.caveats]
     return export_workbook(path, p.company, p.ticker, p.unit, fin, p.valuation, DEFAULT_SCENARIOS, outs, weighted, notes=p.notes, engine_checks=extra, by_rule=lines)
 
 
 # ---------------------------------------------------------------- one line a company, for search, the list and peers
 def summary(rec: Dict) -> Dict:
+    with money.market(rec.get("cc")):
+        return _summary(rec)
+
+
+def _summary(rec: Dict) -> Dict:
     a = model(rec)
     m = rec.get("m") or {}
-    row = {"id": rec["id"], "sym": rec["sym"], "name": rec["name"], "ind": rec.get("industry"), "kind": rec.get("kind"), "engine": a.engine, "price": m.get("price"), "date": m.get("date"), "value": None, "reason": a.reason, "fy": a.h.years[-1] if a.h.years else None}
+    row = {"id": rec["id"], "cc": rec.get("cc") or "IN", "sym": rec["sym"], "name": rec["name"], "ind": rec.get("industry"), "kind": rec.get("kind"), "engine": a.engine, "price": m.get("price"), "date": m.get("date"), "value": None, "reason": a.reason, "fy": a.h.years[-1] if a.h.years else None}
     if m.get("price") and m.get("shares"):
         row["mcap"] = round(m["price"] * m["shares"], 1)
     if a.engine != "none":

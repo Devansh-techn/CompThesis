@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { fmt, type Story } from './api'
+import { fmt, R, U, type Story } from './api'
 import { clamp, smooth, useScroll, useStill } from './motion'
 import { STEPS, StoryStage } from './StoryStage'
 import { useWidth } from './ui'
@@ -11,8 +11,8 @@ const captions = (s: Story): Caption[] => {
     { title: 'Start with what the company reported', text: `${s.figures} figures from ${s.name}’ annual reports, each with the page it came from. ${s.totals === 9 ? 'Nine' : s.totals} totals must agree with the printed ones before anything else runs.` },
     { title: 'Forecast the next five years', text: 'Volume, price, costs, stock and spending each get a figure for every year, with the reason written beside it.' },
     { title: 'Turn profit into cash', text: `What is left after tax, new factories and stock. After FY${s.years[s.years.length - 1] % 100} growth eases off, over ten more years, to a pace the economy itself could match.` },
-    { title: 'Bring it back to today', text: `Money later is worth less than money now. At ${fmt.pct(s.coc, 2)} a year, ${y(n)}’s ₹${fmt.num(s.flows.vals[n])} crore shrinks to ₹${fmt.num(s.flows.pv[n])} crore.` },
-    { title: 'Add it all up', text: `₹${fmt.num(s.enterprise)} crore for the business. Settle the debt, count the cash, and shareholders are left with ₹${fmt.num(s.equity)} crore.` },
+    { title: 'Bring it back to today', text: `Money later is worth less than money now. At ${fmt.pct(s.coc, 2)} a year, ${y(n)}’s ${R()}${fmt.num(s.flows.vals[n])} ${U()} shrinks to ${R()}${fmt.num(s.flows.pv[n])} ${U()}.` },
+    { title: 'Add it all up', text: `${R()}${fmt.num(s.enterprise)} ${U()} for the business. Settle the debt, count the cash, and shareholders are left with ${R()}${fmt.num(s.equity)} ${U()}.` },
     { title: 'Hold it against the price', text: `That is ${fmt.inr(s.value)} a share on ${fmt.date(s.price_date)}. The hatched part is what the market pays for growth our model does not find.` },
   ]
 }

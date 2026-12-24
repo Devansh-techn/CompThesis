@@ -1,5 +1,5 @@
 import { useId, useState, type PointerEvent } from 'react'
-import { fmt, type Implied, type Prices } from './api'
+import { fmt, R, U, type Implied, type Prices } from './api'
 import { Hatch } from './rule'
 import { useWidth } from './ui'
 
@@ -28,7 +28,7 @@ export function YearBars({ title, years, vals, ours, f, nHist, words = ['reporte
   const i = on ?? Math.max(nHist - 1, 0)
   return (
     <figure ref={ref}>
-      <figcaption><h3>{title}</h3><span className="read">{fy(years[i])} {i < nHist ? words[0] : words[1]} ₹{fmt.by(f, vals[i])} crore{dif && i >= nHist ? `, ours ₹${fmt.by(f, ours![i])}` : ''}</span></figcaption>
+      <figcaption><h3>{title}</h3><span className="read">{fy(years[i])} {i < nHist ? words[0] : words[1]} {R()}{fmt.by(f, vals[i])} {U()}{dif && i >= nHist ? `, ours ${R()}${fmt.by(f, ours![i])}` : ''}</span></figcaption>
       <svg className="chart" width={W} height={H} role="img" aria-label={`${title}, ${fy(years[0])} to ${fy(years[years.length - 1])}`} onPointerLeave={() => setOn(null)}>
         <defs><Hatch id={id} color={dif ? 'var(--accent)' : 'var(--data)'} gap={5} weight={0.5} /></defs>
         {W > 0 && <>
@@ -104,11 +104,13 @@ export function Ranges({ rows, value, price, mine, auto }: { rows: Implied[]; va
   )
 }
 
-/** Share price and the Nifty 50, both starting at 100 a year ago, named at the line ends. */
-export function PriceLine({ prices, name }: { prices: Prices; name: string }) {
+/** Share price and its market's index (Nifty 50 or S&P 500), both starting at 100 at the first week shown, named at the line ends. */
+export function PriceLine({ prices, name, idx = 'Nifty 50' }: { prices: Prices; name: string; idx?: string }) {
   const [ref, W] = useWidth<HTMLElement>()
   const [on, setOn] = useState<number | null>(null)
   const p0 = prices[0].close, i0 = prices.find((p) => p.index)?.index ?? 1
+  const days = (Date.parse(prices[prices.length - 1].date) - Date.parse(prices[0].date)) / 864e5
+  const span = days > 500 ? 'last two years' : days > 300 ? 'last 12 months' : `last ${Math.max(1, Math.round(days / 30))} months`
   const s = prices.map((p) => (p.close / p0) * 100)
   const n = prices.reduce<number[]>((acc, p) => { acc.push(p.index ? (p.index / i0) * 100 : acc[acc.length - 1] ?? 100); return acc }, [])
   const ys = nice(Math.min(...s, ...n), Math.max(...s, ...n)), lo = ys[0], hi = ys[ys.length - 1], L = 44, R = 132
@@ -123,14 +125,14 @@ export function PriceLine({ prices, name }: { prices: Prices; name: string }) {
   const chg = (v: number) => `${v >= 100 ? 'up' : 'down'} ${Math.abs(v - 100).toFixed(1)}%`
   return (
     <figure ref={ref}>
-      <figcaption><h3>Share price against the Nifty 50, last 12 months</h3><span className="read">{fmt.date(prices[i].date)}: {fmt.price(prices[i].close)}, {chg(s[i])}; Nifty {chg(n[i])}</span></figcaption>
-      <svg className="chart" width={W} height={H} role="img" aria-label={`${name} is ${chg(s[last])} over 12 months; the Nifty 50 is ${chg(n[last])}`} onPointerMove={move} onPointerLeave={() => setOn(null)}>
+      <figcaption><h3>Share price against the {idx}, {span}</h3><span className="read">{fmt.date(prices[i].date)}: {fmt.price(prices[i].close)}, {chg(s[i])}; {idx === 'Nifty 50' ? 'Nifty' : idx} {chg(n[i])}</span></figcaption>
+      <svg className="chart" width={W} height={H} role="img" aria-label={`${name} is ${chg(s[last])} over the ${span.replace('last ', '')}; the ${idx} is ${chg(n[last])}`} onPointerMove={move} onPointerLeave={() => setOn(null)}>
         {W > 0 && <>
           {ys.map((t) => <g key={t}><path d={`M${L} ${y(t)}H${W - R}`} stroke={t === 100 ? 'var(--line-strong)' : 'var(--line)'} /><text x={L - 12} y={y(t) + 4} textAnchor="end">{t}</text></g>)}
-          {months.map(([m, k]) => <text key={m} x={x(k)} y={H - 8} textAnchor="middle">{new Date(`${m}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'short' })}</text>)}
+          {months.map(([m, k]) => <text key={m} x={x(k)} y={H - 8} textAnchor="middle">{new Date(`${m}-01T00:00:00`).toLocaleDateString('en-IN', m.endsWith('-01') ? { month: 'short', year: 'numeric' } : { month: 'short' })}</text>)}
           <path d={line(n)} fill="none" stroke="var(--data-2)" strokeWidth="2" strokeLinejoin="round" />
           <path d={line(s)} fill="none" stroke="var(--data)" strokeWidth="2" strokeLinejoin="round" />
-          <text x={W - R + 10} y={ya + 5} className="on">{name}</text><text x={W - R + 10} y={yb + 5}>Nifty 50</text>
+          <text x={W - R + 10} y={ya + 5} className="on">{name}</text><text x={W - R + 10} y={yb + 5}>{idx}</text>
           {on != null && <><path d={`M${x(on)} ${TOP}V${H - BOT}`} stroke="var(--line-strong)" /><circle cx={x(on)} cy={y(s[on])} r="4.5" fill="var(--data)" stroke="var(--ground)" strokeWidth="2" /><circle cx={x(on)} cy={y(n[on])} r="4.5" fill="var(--data-2)" stroke="var(--ground)" strokeWidth="2" /></>}
         </>}
       </svg>

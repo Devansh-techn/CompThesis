@@ -68,8 +68,11 @@ def _fy(y):
 
 
 def _grp(x: float) -> str:
-    """Indian digit grouping: 12,34,567."""
+    """Indian digit grouping: 12,34,567. US companies get 1,234,567."""
+    from .money import us
     s = f"{abs(x):.0f}"
+    if us():
+        return ("−" if x < 0 else "") + f"{abs(x):,.0f}"
     if len(s) > 3:
         head, tail = s[:-3], s[-3:]
         s = re.sub(r"(?<=\d)(?=(\d\d)+$)", ",", head) + "," + tail

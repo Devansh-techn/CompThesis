@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { api, fmt, NO_CASE, type Case, type CompanyListItem, type Driver, type Lever, type Link, type Model, type Published, type Tab } from './api'
+import { api, fmt, R, unit, NO_CASE, type Case, type CompanyListItem, type Driver, type Lever, type Link, type Model, type Published, type Tab } from './api'
 import { PriceLine, Ranges, YearBars, YearLine } from './charts'
 import { Health, Minute, Outlook, SaleBox, Stairs, Worth } from './Glance'
 import { MODELS } from './models'
@@ -126,7 +126,7 @@ function Valuation({ m, setInput }: P) {
         <div className="two"><div><h3>What happens after that</h3><Inputs rows={rest} onSet={setInput} /></div><div><h3>Everything after FY{m.flows ? m.flows.years[m.flows.years.length - 1] % 100 : m.years[m.years.length - 1] % 100}</h3><Lines rows={m.terminal} /></div></div>
       </ModelSection>
       {m.subs && links[2] && <ModelSection link={links[2]}><Table t={m.subs} head="Company" /></ModelSection>}
-      <Section id="bridge" title="From business to share" note={m.engine === 'equity' ? 'In ₹ crore. Net worth, plus the worth today of every future year’s profit above what shareholders ask for.' : bank ? 'In ₹ crore. Book value, plus the profit earned above the cost of equity, plus the subsidiaries.' : 'In ₹ crore. The business belongs to lenders first, then to shareholders.'}>
+      <Section id="bridge" title="From business to share" note={m.engine === 'equity' ? `In ${unit()}. Net worth, plus the worth today of every future year’s profit above what shareholders ask for.` : bank ? `In ${unit()}. Book value, plus the profit earned above the cost of equity, plus the subsidiaries.` : `In ${unit()}. The business belongs to lenders first, then to shareholders.`}>
         <Bridge rows={m.bridge} />
         <div className="two"><div><h3>To one share, on the price date</h3><Lines rows={[...m.fixed, ...(m.result.value == null ? [] : [{ label: 'Value of one share', v: m.result.value, f: 'r2', total: true }])]} /></div>{m.multiples && <div><h3>{m.multiples.title}</h3><Table t={m.multiples} head="Multiple" /></div>}</div>
       </Section>
@@ -167,7 +167,7 @@ function Cases({ pub, m, mine, name, levers, coc, setLever, reset }: P & { lever
         </div>
         {r.weighted != null && <p className="body">{auto ? 'Weighted one half for the base and a quarter for each of the others, the shares come to' : 'Weighted by how likely we think each case is, the shares are worth'} {fmt.inr(r.weighted)}.</p>}
       </Section>}
-      <Section id="sens" title="Value at each pair of assumptions" note={`In ₹ a share. The outlined cell is the figure in use. The deeper the coral, the further below the ${fmt.price(r.price)} price; teal is above it.`}>
+      <Section id="sens" title="Value at each pair of assumptions" note={`In ${R()} a share. The outlined cell is the figure in use. The deeper the coral, the further below the ${fmt.price(r.price)} price; teal is above it.`}>
         {m.grids.map((g) => <Heat key={g.id} h={g} price={r.price ?? 1} />)}
       </Section>
       {links[1] ? <ModelSection link={links[1]}><Needs items={m.needs} /></ModelSection> : <Section id="reverse" title="What the price needs" note="The model run backwards, one assumption at a time."><Needs items={m.needs} /></Section>}
@@ -233,7 +233,7 @@ function Overview({ pub, m, mine, name, id }: P & { id: string }) {
           <div><h3>They could be worth less</h3><ul className="risks">{c.risks_downside?.map((x) => <li key={x}>{x}</li>)}</ul></div></div>
         {!!c.monitorables?.length && <div><h3>What to watch</h3><ul className="risks">{c.monitorables.map((x) => <li key={x}>{x}</li>)}</ul></div>}
       </Section>}
-      {!!pub.market.prices?.length && <Section id="price" title="The market so far" note={pub.market.source ?? 'Daily closes from Yahoo Finance, both starting at 100.'}><PriceLine prices={pub.market.prices} name={auto ? pub.ticker : name} /></Section>}
+      {!!pub.market.prices?.length && <Section id="price" title="The market so far" note={pub.market.source ?? 'Daily closes from Yahoo Finance, both starting at 100.'}><PriceLine prices={pub.market.prices} name={auto ? pub.ticker : name} idx={pub.market.index} /></Section>}
     </>
   )
 }

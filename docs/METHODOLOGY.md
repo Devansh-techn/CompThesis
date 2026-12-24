@@ -250,3 +250,17 @@ Sales, profit, interest, depreciation, cash flow, debt and net worth for 44 comp
 Every workbook was recalculated in LibreOffice and agrees with the page to the paisa.
 
 Alpha Spread's free pages show three values: TCS (theirs ₹2,745, ours ₹2,625), ITC (₹361 against ₹379) and Reliance (₹1,105 against ₹737). Their discount rates for eight large companies run from 10.5% to 12.4%; ours from 9.5% to 11.6%.
+
+## US companies (Nasdaq and NYSE)
+
+The 700 largest Nasdaq and NYSE companies in the SEC's list of tickers are covered (`tools/us`).
+
+- **Figures.** Annual 10-K facts from the SEC's companyfacts files (US GAAP). Each is put on the line an Indian filing would use, so the same models run. When a later 10-K restates a year, the later figure is used, so years compare like for like.
+- **Units.** US$ million, shares in millions. Price × shares is then in the same unit as the statements, just as rupees and crore are for India. Only the words around the figures change (`compthesis/money.py`).
+- **Intangibles bought with other companies.** Their amortisation is set apart as a one-off and the intangibles sit with goodwill, so the rules do not plan to buy them again.
+- **Leases.** Operating lease liabilities sit on the leases line, as in Indian filings.
+- **Market.** Weekly prices from Yahoo Finance; beta against the S&P 500 over two years, moved a third of the way to 1. Shares from the cover of the latest SEC report, every class added up.
+- **Rates.** Riskless rate: the ten-year Treasury, 4.98% on 18 December 2026. Equity risk premium: Damodaran's implied premium for the S&P 500, 4.62% on 1 December 2026. Tax: 25% (21% federal plus a typical state tax). Long-run growth 5%; growth for ever at most 4%, below the riskless rate.
+- **Not modelled yet.** Banks, insurers, REITs, brokers, asset managers and funds (by SEC industry code), and foreign companies that report on form 20-F or 40-F. Their pages say why.
+
+Rebuild: `python -m tools.us.fetch WORK 700`, then `python -m tools.us.build WORK`, then `python -m tools.us.values`.

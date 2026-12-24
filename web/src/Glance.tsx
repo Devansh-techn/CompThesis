@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
-import { fmt, type Ask, type GlanceT, type Hundred, type Mini, type Model, type Sale } from './api'
+import { fmt, R, U, unit, type Ask, type GlanceT, type Hundred, type Mini, type Model, type Sale } from './api'
 import { YearBars } from './charts'
 import { Hatch, Key } from './rule'
 import { Section, useTween, useWidth } from './ui'
@@ -30,7 +30,7 @@ function Small({ m }: { m: Mini }) {
   const id = useId(), n = m.years.length, i = on ?? n - 1, owes = m.key === 'debt'
   const all = [...m.vals, ...(m.other ?? [])].map((v) => v ?? 0), hi = Math.max(0, ...all), lo = Math.min(0, ...all), span = hi - lo || 1
   const bw = Math.min(W / n, 160), y = (v: number) => 6 + (HH - FOOT - 6) * (1 - (v - lo) / span)
-  const read = (v: number | null | undefined) => (v == null ? 'not filed' : m.f[0] === 'p' ? fmt.by(m.f, v) : `${v < 0 ? '\u2212' : ''}₹${fmt.num(Math.abs(v), Math.abs(v) < 100 ? 1 : 0)} crore`)
+  const read = (v: number | null | undefined) => (v == null ? 'not filed' : m.f[0] === 'p' ? fmt.by(m.f, v) : `${v < 0 ? '\u2212' : ''}${R()}${fmt.num(Math.abs(v), Math.abs(v) < 100 ? 1 : 0)} ${U()}`)
   const bar = (v: number | null | undefined, x: number, w: number, k: number, fill: string, line?: string) => v == null ? null
     : <rect key={`${k}${fill}`} x={x} y={Math.min(y(v), y(0))} width={w} height={Math.max(1, Math.abs(y(0) - y(v)))} fill={fill} stroke={line} className="grow" style={{ '--i': k, transformOrigin: `0 ${y(0)}px` } as CSSProperties} />
   const xs = m.vals.map((_, k) => bw * (k + 0.5)), pts = m.vals.map((v, k) => (v == null ? null : `${xs[k]} ${y(v)}`)).filter(Boolean)
@@ -60,7 +60,7 @@ function Small({ m }: { m: Mini }) {
 export function Minute({ g, name }: { g: GlanceT; name: string }) {
   const max = Math.max(...g.mix.map((x) => x.share))
   return (
-    <Section id="minute" title="In one minute" note={`${name}, from the figures it filed. In ₹\u00a0crore. Choose a year to read it.`}>
+    <Section id="minute" title="In one minute" note={`${name}, from the figures it filed. In ${unit()}. Choose a year to read it.`}>
       <div className="minute">{g.minute.map((m) => <Small key={m.key} m={m} />)}</div>
       {g.mix.length > 0 && <div><h3>Where its sales come from, {fy(g.mix_year)}</h3>
         <ul className="mix">{g.mix.map((x) => <li key={x.label}><span>{x.label}</span><i aria-hidden="true"><b style={{ width: `${(x.share / max) * 100}%` }} /></i><span className="num">{fmt.pct(x.share, 0)}</span></li>)}</ul></div>}
@@ -69,7 +69,7 @@ export function Minute({ g, name }: { g: GlanceT; name: string }) {
 }
 
 /* ---------------------------------------------------------------- every ₹100 */
-const rs = (x: number) => `${x < 0 ? '\u2212' : ''}₹${Math.abs(x) >= 9.95 || Math.abs(x) < 0.05 ? Math.abs(x).toFixed(0) : Math.abs(x).toFixed(1)}`
+const rs = (x: number) => `${x < 0 ? '\u2212' : ''}${R()}${Math.abs(x) >= 9.95 || Math.abs(x) < 0.05 ? Math.abs(x).toFixed(0) : Math.abs(x).toFixed(1)}`
 
 /** ₹100 walks down the stairs: each cost takes its step, and what reaches the floor is profit. */
 export function Stairs({ h }: { h: Hundred }) {
@@ -77,14 +77,14 @@ export function Stairs({ h }: { h: Hundred }) {
   const steps = h.parts.reduce<{ left: number; rows: { key: string; label: string; from: number; to: number; now: number; then: number | null }[] }>((s, p) => ({ left: s.left - p.now, rows: [...s.rows, { ...p, from: s.left, to: s.left - p.now }] }), { left: 100, rows: [] }).rows
   const low = Math.min(0, h.profit), at = (v: number) => ((v - low) / (100 - low)) * 100
   const good = h.profit >= 0, was = h.profit_then, two = h.first != null
-  const lead = good ? `${rs(h.profit)} of every ₹100 it took in was left as profit in ${fy(h.year)}.` : `It spent ${rs(100 - h.profit)} for every ₹100 it took in during ${fy(h.year)}.`
+  const lead = good ? `${rs(h.profit)} of every ${R()}100 it took in was left as profit in ${fy(h.year)}.` : `It spent ${rs(100 - h.profit)} for every ${R()}100 it took in during ${fy(h.year)}.`
   const before = was == null || h.first == null ? '' : was < 0 ? ` In\u00a0${fy(h.first)} it spent ${rs(100 - was)}.` : ` In\u00a0${fy(h.first)} it was ${rs(was)}.`
   return (
-    <Section id="hundred" title="Where each ₹100 goes" note={h.word === 'sales' && h.from_sales < 99 ? `${rs(h.from_sales)} of it came from selling, the rest from other income.` : 'Everything that came in, and what it was spent on.'}>
+    <Section id="hundred" title={`Where each ${R()}100 goes`} note={h.word === 'sales' && h.from_sales < 99 ? `${rs(h.from_sales)} of it came from selling, the rest from other income.` : 'Everything that came in, and what it was spent on.'}>
       <p className="lead">{lead}{before}</p>
-      <div ref={ref} className={`stairs${seen ? ' seen' : ''}${two ? '' : ' one'}`} role="table" aria-label={`Where each ₹100 went, ${fy(h.year)}${two ? ` and ${fy(h.first!)}` : ''}`}>
-        <div role="row" className="head"><span role="columnheader">Out of ₹100</span><span role="columnheader" className="sr">Drawing</span><span role="columnheader">{fy(h.year)}</span>{two && <span role="columnheader">{fy(h.first!)}</span>}</div>
-        <div role="row" className="in"><span role="cell">Came in</span><i role="cell" aria-hidden="true"><b style={{ left: `${at(0)}%`, width: `${at(100) - at(0)}%` }} /></i><span role="cell">₹100</span>{two && <span role="cell">₹100</span>}</div>
+      <div ref={ref} className={`stairs${seen ? ' seen' : ''}${two ? '' : ' one'}`} role="table" aria-label={`Where each ${R()}100 went, ${fy(h.year)}${two ? ` and ${fy(h.first!)}` : ''}`}>
+        <div role="row" className="head"><span role="columnheader">Out of {R()}100</span><span role="columnheader" className="sr">Drawing</span><span role="columnheader">{fy(h.year)}</span>{two && <span role="columnheader">{fy(h.first!)}</span>}</div>
+        <div role="row" className="in"><span role="cell">Came in</span><i role="cell" aria-hidden="true"><b style={{ left: `${at(0)}%`, width: `${at(100) - at(0)}%` }} /></i><span role="cell">{R()}100</span>{two && <span role="cell">{R()}100</span>}</div>
         {steps.map((s, k) => <div role="row" key={s.key}><span role="cell">{s.label}</span><i role="cell" aria-hidden="true"><b style={{ left: `${at(Math.min(s.from, s.to))}%`, width: `${Math.abs(at(s.from) - at(s.to))}%`, '--i': k } as CSSProperties} /></i><span role="cell">{rs(s.now)}</span>{two && <span role="cell">{s.then == null ? '–' : rs(s.then)}</span>}</div>)}
         <div role="row" className={good ? 'out' : 'out loss'}><span role="cell">{good ? 'Left as profit' : 'Short'}</span><i role="cell" aria-hidden="true"><b style={{ left: `${at(Math.min(0, h.profit))}%`, width: `${Math.abs(at(h.profit) - at(0))}%`, '--i': steps.length } as CSSProperties} /></i><span role="cell">{rs(good ? h.profit : -h.profit)}</span>{two && <span role="cell">{was == null ? '–' : rs(was)}</span>}</div>
       </div>
@@ -121,7 +121,7 @@ export function Outlook({ m, ours, mine, auto }: { m: Model; ours: Model; mine: 
     <Section id="outlook" title="Where it is heading" note={`Up to ${fy(end)}, beside what it did before. It follows every assumption below, so change one and watch this move.`}>
       <div className="pick" role="group" aria-label="Show">{o.rows.map((x, i) => <button key={x.label} aria-pressed={i === at} onClick={() => setAt(i)}>{x.label}</button>)}</div>
       <p className="lead">{r.ahead == null ? `${who} ${what} to end in a loss by ${fy(end)}.` : `${who} ${what} to ${dir(r.ahead)}.`}{past ? ` Over the last ${past.n === 1 ? 'year' : `${past.n} years`} ${what === 'sales' || what === 'loans' ? 'they' : 'it'} ${past.g >= 0 ? 'grew' : 'shrank'} ${fmt.pct(Math.abs(past.g))}${past.n === 1 ? '' : ' a year'}.` : ''}</p>
-      <div className="ahead">{r.steps.map((s) => <div key={s.n}><span>{AHEAD[s.n]}, {fy(s.year)}</span><strong className="num">{s.v != null && s.v < 0 ? '\u2212' : ''}₹{fmt.num(Math.abs(s.v ?? 0))}<small> crore</small></strong><span>{s.change == null ? '' : `${s.change >= 0 ? '+' : ''}${fmt.pct(s.change)} on ${fy(o.years[o.n_hist - 1])}`}</span></div>)}</div>
+      <div className="ahead">{r.steps.map((s) => <div key={s.n}><span>{AHEAD[s.n]}, {fy(s.year)}</span><strong className="num">{s.v != null && s.v < 0 ? '\u2212' : ''}{R()}{fmt.num(Math.abs(s.v ?? 0))}<small> {U()}</small></strong><span>{s.change == null ? '' : `${s.change >= 0 ? '+' : ''}${fmt.pct(s.change)} on ${fy(o.years[o.n_hist - 1])}`}</span></div>)}</div>
       <YearBars title={r.label} years={o.years} vals={r.vals} ours={r0?.vals} f="n0" nHist={o.n_hist} />
       {r.past.length > 1 && <p className="note">Growth a year so far: {r.past.map((x) => `${x.n === 1 ? 'last year' : `last ${x.n} years`} ${x.g >= 0 ? '+' : ''}${fmt.pct(x.g)}`).join(', ')}.</p>}
     </Section>
@@ -162,7 +162,7 @@ export function SaleBox({ s, price, value, mine, auto }: { s: Sale; price: numbe
         </svg>
         <Key items={[['solid', `Cash until ${fy(s.year)}${s.kind === 'firm' ? ', after debt' : ''}`], ['hatch', 'The sale']]} />
       </div>
-      <p className="body">{part == null ? `The cash before ${fy(s.year)} does not cover what it owes, so the whole answer is the sale.` : `${fmt.pct(Math.min(1, part), 0)} of this answer is the sale.`} {s.kind === 'firm' ? `Profit is after tax and before interest, ₹${fmt.num(s.profit)} crore ${years}.` : `Net profit is ₹${fmt.num(s.profit)} crore ${years}.`} Nobody can know what a buyer will pay then.</p>
+      <p className="body">{part == null ? `The cash before ${fy(s.year)} does not cover what it owes, so the whole answer is the sale.` : `${fmt.pct(Math.min(1, part), 0)} of this answer is the sale.`} {s.kind === 'firm' ? `Profit is after tax and before interest, ${R()}${fmt.num(s.profit)} ${U()} ${years}.` : `Net profit is ${R()}${fmt.num(s.profit)} ${U()} ${years}.`} Nobody can know what a buyer will pay then.</p>
     </Section>
   )
 }
@@ -179,7 +179,7 @@ export function Worth({ m, id, mine, auto, excel, pdf }: { m: Model; id: string;
   const wacc = m.coc.filter((x) => x.total).at(-1), growth = m.statements[0]?.rows[0]?.vals, H = m.n_hist
   const facts: [string, string][] = [
     ...(wacc ? [[wacc.label.replace('Cost of capital (WACC)', 'Cost of capital, WACC'), fmt.pct(wacc.v!, 1)] as [string, string]] : []),
-    ...(firm && m.flows ? [['Free cash flow, FY' + (m.flows.years[0] % 100), `₹${fmt.num(m.flows.vals[0]!)} crore`] as [string, string]] : []),
+    ...(firm && m.flows ? [['Free cash flow, FY' + (m.flows.years[0] % 100), `${R()}${fmt.num(m.flows.vals[0]!)} ${U()}`] as [string, string]] : []),
     ...(firm && growth?.[H] && growth[H - 1] ? [[`Sales growth, FY${m.years[H] % 100}`, fmt.pct(growth[H]! / growth[H - 1]! - 1, 1)] as [string, string]] : []),
     ...(val('long_run_roe') != null ? [['Return on equity, long run', fmt.pct(val('long_run_roe')!, 1)] as [string, string]] : []),
     ...(val('terminal_growth') != null ? [['Growth for ever', fmt.pct(val('terminal_growth')!, 1)] as [string, string]] : [])]
@@ -190,7 +190,7 @@ export function Worth({ m, id, mine, auto, excel, pdf }: { m: Model; id: string;
       <p className="lead">{r.value == null ? 'On these assumptions it does not come to a value. Open it to see why, and change what you disagree with.' : <>{who} {firm ? 'DCF' : 'valuation'} comes to {fmt.inr(r.value)} a share. {firm ? `${fmt.pct(first, 0)} of the business is the cash of the next five years; the rest comes later.` : `${fmt.pct(first, 0)} of it is net worth it already has.`}</>}</p>
       {tot > 0 && <div ref={ref} className={`worth${seen ? ' seen' : ''}`}>
         <div className="built" aria-hidden="true">{parts.map((x, i) => <i key={x.label} className={x.kind} style={{ flexGrow: x.v / tot, '--i': i } as CSSProperties} />)}</div>
-        <dl>{parts.map((x) => <div key={x.label}><dt><i className={x.kind} aria-hidden="true" />{x.label}</dt><dd className="num">₹{fmt.num(x.v)} crore</dd></div>)}</dl>
+        <dl>{parts.map((x) => <div key={x.label}><dt><i className={x.kind} aria-hidden="true" />{x.label}</dt><dd className="num">{R()}{fmt.num(x.v)} {U()}</dd></div>)}</dl>
       </div>}
       <dl className="facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>
       <p className="doors"><a className="btn" href={`#/company/${id}/valuation`}>{firm ? 'Open the full DCF' : 'Open the full valuation'}</a>{excel && <a className="btn quiet" href={excel} download>Download the model in Excel</a>}{auto && pdf && <a className="btn quiet" href={pdf} download>PDF summary</a>}{doors.map(([t, l]) => <a key={t} href={`#/company/${id}/${t}`}>{l}</a>)}</p>

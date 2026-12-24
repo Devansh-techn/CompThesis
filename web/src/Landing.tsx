@@ -240,11 +240,12 @@ function Try() {
 
 /* ---------------------------------------------------------------- questions, the way in, the foot of the page */
 function Answers({ members }: { members: boolean }) {
-  const [u] = useUniverse(), all = fmt.num(u?.rows.length ?? 2663), built = fmt.num(u?.models ?? 2213)
-  const qa = [['Which companies can I open?', `All ${all} on the main board of India’s National Stock Exchange. ${built} of them have a full model. The rest show their accounts and say why there is no model yet. Other countries are not in yet.`],
+  const [u] = useUniverse(), india = u?.rows.filter((r) => r.cc !== 'US').length, usa = u?.rows.filter((r) => r.cc === 'US').length
+  const all = fmt.num(india ?? 2663), us = fmt.num(usa ?? 700), built = fmt.num(u?.models ?? 2647)
+  const qa = [['Which companies can I open?', `All ${all} on the main board of India’s National Stock Exchange, and the ${us} largest companies on Nasdaq and the New York Stock Exchange. ${built} of them have a full model. The rest show why there is no model yet: US banks and insurers, for one, need models of their own.`],
     ['Does AI make up the numbers?', 'No. Every figure comes from a filing, from a market price, or from a formula you can read. AI never sets an assumption or a value.'],
     ['What can I change?', 'Any assumption: growth, costs, tax, the cost of capital and more. The whole model works itself out again, and our figures stay on the page beside yours.'],
-    ['Can I take a model with me?', `Yes, as an Excel workbook with its formulas live, so you can trace every cell.${members ? ' Downloads need a free account.' : ''} Banks and other lenders that are modelled by rule do not have one yet.`],
+    ['Can I take a model with me?', `Yes, as an Excel workbook with its formulas live, so you can trace every cell, and as a PDF summary.${members ? ' Downloads need a free account.' : ''}`],
     ['Is it free?', members ? 'Yes. You can look around without an account.' : 'Yes, and you do not need an account.'],
     ['Should I buy a share because of it?', 'No. It shows you the working. The judgement is yours, and the rules behind the models are strict and can be wrong. It is for education, not investment advice.']]
   return <section className="l-ask" id="answers"><div className="l-in"><h2>Straight answers.</h2><dl>{qa.map(([q, a]) => <div key={q}><dt>{q}</dt><dd>{a}</dd></div>)}</dl></div></section>

@@ -12,6 +12,8 @@ from typing import Dict, List, Optional
 from fpdf import FPDF
 from fpdf.enums import XPos, YPos
 
+from . import money
+
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 TEAL, INK2, CORAL, LINE, PALE = (35, 78, 75), (76, 104, 101), (231, 85, 47), (196, 208, 204), (157, 182, 177)
 DISCLAIMER = ("Built by rule from the company's filings with the NSE. Nobody has reviewed it, so it carries no rating. "
@@ -22,6 +24,8 @@ def _inr(x: Optional[float], d: int = 0) -> str:
     if x is None:
         return "–"
     s = f"{abs(x):,.{d}f}"
+    if money.us():
+        return ("−" if x < 0 else "") + s
     whole, _, dec = s.partition(".")
     digits = whole.replace(",", "")
     if len(digits) > 3:                      # Indian grouping: 1,23,45,678
@@ -63,6 +67,20 @@ class _Doc(FPDF):
         self.cell(0, 4, f"Page {self.page_no()} of {{nb}}", align="R")
         self.set_text_color(*TEAL)
 
+    def cell(self, *a, **k):
+        if money.us():
+            a = tuple(_us(x) if isinstance(x, str) else x for x in a)
+            if isinstance(k.get("text"), str):
+                k["text"] = _us(k["text"])
+        return super().cell(*a, **k)
+
+    def multi_cell(self, *a, **k):
+        if money.us():
+            a = tuple(_us(x) if isinstance(x, str) else x for x in a)
+            if isinstance(k.get("text"), str):
+                k["text"] = _us(k["text"])
+        return super().multi_cell(*a, **k)
+
     def head(self, text: str, size: int = 15):
         if self.get_y() > self.h - 50:
             self.add_page()
@@ -94,7 +112,18 @@ class _Doc(FPDF):
             self.ln()
 
 
+def _us(t: str) -> str:
+    for a, b in (("NSE: ", ""), ("filings with the NSE", "10-K reports to the SEC"), ("The author is not a SEBI-registered adviser or research analyst.", "The author is not a registered investment adviser.")):
+        t = t.replace(a, b)
+    return money.words(t)
+
+
 def build(w: Dict, path: str) -> str:
+    with money.market(w.get("country") or "IN"):
+        return _build(w, path)
+
+
+def _build(w: Dict, path: str) -> str:
     g, r = w.get("glance"), w["result"]
     pdf = _Doc(w["name"])
     pdf.alias_nb_pages()

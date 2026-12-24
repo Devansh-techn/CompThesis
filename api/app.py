@@ -210,15 +210,15 @@ def company(cid: str) -> Dict:
 
 @app.get("/api/universe")
 def every_company() -> Dict:
-    """One short row for every company on the NSE's main board, largest first: enough to search, list and compare."""
-    keep = ("id", "sym", "name", "ind", "kind", "price", "value", "mcap", "need")
+    """One short row for every company covered (the NSE's main board, then the largest Nasdaq and NYSE companies), largest first: enough to search, list and compare."""
+    keep = ("id", "sym", "name", "ind", "kind", "price", "value", "mcap", "need", "cc", "date")
     ours = {}
     for cid in universe.FULL.values():                  # where someone has done the research, theirs is the value shown
         if cid in _company_dirs():
             r = _workspace(cid)["result"]
             ours[cid] = {"id": cid, "value": r["value"], "price": r["price"], "need": None}
-    rows = [[{**r, **ours.get(universe.FULL.get(r["id"], ""), {})}.get(k) for k in keep] for r in universe.index()]
-    return {"cols": keep, "rows": rows, "date": universe.price_date(), "full": list(ours), "middle": universe.middle(), "models": sum(r["engine"] != "none" for r in universe.index())}
+    rows = [[{**r, **ours.get(universe.FULL.get(r["id"], ""), {}), "cc": "US" if r.get("cc") == "US" else None, "date": r.get("date") if r.get("cc") == "US" else None}.get(k) for k in keep] for r in universe.index()]
+    return {"cols": keep, "rows": rows, "date": universe.price_date(), "full": list(ours), "middle": universe.middle(), "middle_us": universe.middle("US"), "models": sum(r["engine"] != "none" for r in universe.index())}
 
 
 class CaseBody(BaseModel):

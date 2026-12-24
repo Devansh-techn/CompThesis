@@ -29,6 +29,33 @@ RF_NOTE = "Ten-year government bond, 7.29% on 22 December 2026, less 1.87% for t
 ERP_NOTE = "What shares in India should earn above that rate: Damodaran's total for India, updated 5 January 2026."
 
 
+@dataclass(frozen=True)
+class Rules:
+    """What changes with the market a company is listed in. Everything else in the rules is the same for every company."""
+    rf: float
+    erp: float
+    tax: float
+    g_long: float
+    g_forever: float
+    rf_note: str
+    erp_note: str
+    tax_note: str
+    index: str
+    kd: Tuple[float, float]
+    ir: Tuple[float, float]
+
+
+INDIA = Rules(RF, ERP, TAX, G_LONG, G_FOREVER, RF_NOTE, ERP_NOTE, "25.2%, the rate most Indian companies now pay", "Nifty 50", (0.07, 0.12), (0.05, 0.14))
+US = Rules(0.0498, 0.0462, 0.25, 0.05, 0.04,
+           "Ten-year US Treasury, 4.98% on 18 December 2026 (the Treasury's daily par yield). The US government is taken not to default.",
+           "What US shares should earn above that rate: Damodaran's implied premium for the S&P 500, 4.62% on 1 December 2026.",
+           "25%, the 21% federal rate plus a typical state tax", "S&P 500", (0.045, 0.10), (0.03, 0.12))
+
+
+def rules(rec: Dict) -> Rules:
+    return US if rec.get("cc") == "US" else INDIA
+
+
 def _pc(x: float, d: int = 1) -> str:
     return f"{x * 100:.{d}f}%".replace("-", "−")
 
@@ -56,8 +83,10 @@ def _fy(y: int) -> str:
 
 
 def crore(x: float) -> str:
+    """An amount in the market's own words: ₹1,23,456 crore, or $123,456 million."""
+    from .money import sym, unit
     from .workspace import _grp
-    return f"₹{_grp(x)} crore" if abs(x) >= 100 else f"₹{x:,.1f} crore".replace("-", "−")
+    return f"{sym()}{_grp(x)} {unit()}" if abs(x) >= 100 else f"{sym()}{x:,.1f} {unit()}".replace(f"{sym()}-", f"−{sym()}")
 
 
 @dataclass
@@ -152,13 +181,13 @@ class Auto:
         return "none" if self.vi is None else "fcff" if self.project else "equity"
 
 
-def _beta(m: Dict, notes: Dict[str, str]) -> float:
+def _beta(m: Dict, notes: Dict[str, str], idx: str = "Nifty 50") -> float:
     if m.get("beta") is None:
-        notes["beta"] = f"1.0, the market's own. The shares have traded for {m.get('weeks', 0)} weeks, too few to measure how they move with the Nifty 50."
+        notes["beta"] = f"1.0, the market's own. The shares have traded for {m.get('weeks', 0)} weeks, too few to measure how they move with the {idx}."
         return 1.0
     raw, adj = m["beta"], 0.67 * m["beta"] + 0.33
     b = round(_clamp(adj, 0.6, 1.8), 2)
-    notes["beta"] = f"Measured {raw:.2f} against the Nifty 50 over {m['weeks']} weeks, then moved a third of the way to 1 because measured betas drift there: {adj:.2f}." + (
+    notes["beta"] = f"Measured {raw:.2f} against the {idx} over {m['weeks']} weeks, then moved a third of the way to 1 because measured betas drift there: {adj:.2f}." + (
         f" Held at {b:.2f}, the {'least' if b > adj else 'most'} we allow." if abs(b - adj) > 0.006 else "")
     return b
 
@@ -170,7 +199,8 @@ def _market(rec: Dict, end: str, notes: Dict[str, str]) -> Tuple[float, float]:
     div = [d for d in m["divs"] if dt.date.fromisoformat(d[0]) > e]
     notes["roll_forward"] = f"From the balance sheet of {e.day} {e:%B %Y} to the price date."
     notes["dividends"] = f"Went ex-dividend since: {_list([f'₹{v:g}' for _, v in div])}." if div else "None went ex-dividend since."
-    notes["shares"] = f"{m['shares']:,.2f} crore shares listed on the exchange on {dt.date.fromisoformat(m['date']).day} {dt.date.fromisoformat(m['date']):%B %Y}. Options and warrants not yet turned into shares are not in it."
+    notes["shares"] = (f"{m['shares']:,.2f} million shares outstanding on {dt.date.fromisoformat(m['shares_date']).day} {dt.date.fromisoformat(m['shares_date']):%B %Y}, every class added up, from {m.get('shares_src') or 'its latest SEC report'}. Options and units not yet turned into shares are not in it."
+                       if rec.get("cc") == "US" else None) or f"{m['shares']:,.2f} crore shares listed on the exchange on {dt.date.fromisoformat(m['date']).day} {dt.date.fromisoformat(m['date']):%B %Y}. Options and warrants not yet turned into shares are not in it."
     return max(0.0, roll), sum(v for _, v in div)
 
 
@@ -198,6 +228,10 @@ def model(rec: Dict) -> Auto:
     h = history(rec) if rec["years"] else History(rec.get("kind") or "none", [], [], [], [], [])
     a = Auto(rec, h)
     m = rec.get("m")
+    if not rec["years"] and rec.get("cc") == "US":
+        a.reason = rec.get("why") or (f"Its accounts are those of {'an' if rec['finance'][0] in 'aeiou' else 'a'} " + rec["finance"] + ", which need a model of their own. Its figures are not modelled yet." if rec.get("finance") else
+                                      "The SEC holds no full-year 10-K figures for it in the standard form.")
+        return a
     if not rec["years"]:
         since = dt.date.fromisoformat(rec["listed"])
         a.reason = (f"It joined the NSE's main board on {since.day} {since:%B %Y} and has not filed a full year of results there yet. Its model builds itself from the first one."
@@ -214,6 +248,9 @@ def model(rec: Dict) -> Auto:
         return a
     if (dt.date(2026, 12, 23) - dt.date.fromisoformat(m["date"])).days > 30:
         a.caveats.append(f"The shares last traded on {dt.date.fromisoformat(m['date']).day} {dt.date.fromisoformat(m['date']):%B %Y}.")
+    if rec.get("cc") == "US" and rec.get("finance"):
+        a.reason = f"Its accounts are those of {'an' if rec['finance'][0] in 'aeiou' else 'a'} {rec['finance']}, which need a model of their own. Its figures are shown, but not modelled yet."
+        return a
     if h.kind == "life":
         a.reason = "Life insurers are valued on the profit locked inside policies already sold (embedded value). Companies publish that outside these filings, so a value from net worth alone would mislead."
         return a
@@ -231,6 +268,7 @@ def model(rec: Dict) -> Auto:
 # ---------------------------------------------------------------- industrial companies
 def _industrial(a: Auto) -> None:
     rec, h, m = a.rec, a.h, a.rec["m"]
+    K = rules(rec)
     its, n = h.items, len(h.years)
     L: Dict[str, List[float]] = {k: [i[k] for i in its] for k in its[0] if k not in ("cfi", "cff", "staff", "other_opex", "being_built")}
     L["cogs"], L["sga"] = [i["cogs"] + i["other_opex"] for i in its], [i["staff"] for i in its]
@@ -254,12 +292,12 @@ def _industrial(a: Auto) -> None:
     links = [(y, h.links.get(y)) for y in ys[1:]]
     grew = [(y, x) for y, x in links if x and x > 0]                # years whose sales can be held against the year before
     lone = not grew
-    cagr = G_LONG if lone else math.prod(x for _, x in grew) ** (1 / len(grew)) - 1
-    latest = G_LONG if lone else grew[-1][1] - 1
+    cagr = K.g_long if lone else math.prod(x for _, x in grew) ** (1 / len(grew)) - 1
+    latest = K.g_long if lone else grew[-1][1] - 1
     raw = (cagr + latest) / 2
     g0 = _clamp(raw, 0.0, 0.20)
-    g5 = (g0 + G_LONG) / 2
-    keep = (1 - TAX) * (1 - avg("cogs_pct") - avg("sga_pct") - statistics.fmean(r["depreciation"][i] / r["revenue"][i] for i in range(lo, n)))
+    g5 = (g0 + K.g_long) / 2
+    keep = (1 - K.tax) * (1 - avg("cogs_pct") - avg("sga_pct") - statistics.fmean(r["depreciation"][i] / r["revenue"][i] for i in range(lo, n)))
     working = [r["net_ppe"][i] - its[i]["being_built"] for i in range(n)]            # plant that already earns
     need = statistics.fmean((working[i] + r["nwc"][i]) / r["revenue"][i] for i in range(lo, n))
     fund = max(0.03, keep / (need - keep)) if keep > 0 and need > keep else None
@@ -267,15 +305,17 @@ def _industrial(a: Auto) -> None:
     d["revenue_growth"] = [min(x, fund) if held else x for x in _line(g0, g5)]
     g5 = d["revenue_growth"][-1]
     many, like = len(grew) > 1, bool(h.breaks)
-    note["revenue_growth"] = ("Only one year is on file, so growth cannot be measured." if len(ys) == 1 else "No two years on file count sales the same way, so growth cannot be measured.") + " We use 8% a year, a little under the growth of the whole economy." + (f" It is held to {_pc(fund)}, about what its own profit can pay for." if held else "") if lone else (
+    note["revenue_growth"] = ("Only one year is on file, so growth cannot be measured." if len(ys) == 1 else "No two years on file count sales the same way, so growth cannot be measured.") + f" We use {_pc(K.g_long, 0)} a year, a little under the growth of the whole economy." + (f" It is held to {_pc(fund)}, about what its own profit can pay for." if held else "") if lone else (
         f"{'Counted the same way, sales' if like else 'Sales'} grew {_pc(cagr)} a year {f'over {len(grew)} years' if len(grew) < len(links) else f'from {_fy(ys[0])} to {_fy(ys[-1])}'} and {_pc(latest)} in {'the last of those years' if grew[-1][0] == ys[-1] else _fy(grew[-1][0])}. " if many else f"Sales grew {_pc(latest)} in {_fy(grew[-1][0])}, the only year we can measure. ") + (
-        f"We start {'halfway between the two' if many else 'there'}, at {_pc(g0)}" if raw == g0 else f"We start at {_pc(g0)}, the {'least' if raw < 0 else 'most'} the rules allow") + f", and move halfway to 8% by {_fy(h.years[-1] + N)}, a little under the growth of the whole economy." + (
+        f"We start {'halfway between the two' if many else 'there'}, at {_pc(g0)}" if raw == g0 else f"We start at {_pc(g0)}, the {'least' if raw < 0 else 'most'} the rules allow") + f", and move halfway to {_pc(K.g_long, 0)} by {_fy(h.years[-1] + N)}, a little under the growth of the whole economy." + (
         f" Then we hold it to {_pc(fund)}, {'the most its own profit can pay for' if fund > 0.03 else 'about the rate of inflation'}: ₹100 of sales ties up ₹{need * 100:.0f} in plant, stock and dues and leaves ₹{keep * 100:.0f} after tax, and the model raises no new money." if held else "")
 
     for k, what in (("cogs_pct", "Materials and running costs"), ("sga_pct", "Staff cost")):
         v = avg(k)
         d[k] = _path(s[k][-1], v)
         note[k] = f"{what} took {_pc(s[k][-1])} of sales last year and averaged {_pc(v)} over {span}. We move from the one to the other in five steps." if n - lo > 1 else f"{what} took {_pc(v)} of sales in {span}. We hold that."
+        if k == "sga_pct" and rec.get("cc") == "US" and not any(r["sga"]):
+            note[k] = "US companies do not report staff cost on its own line. It is inside the costs above, so it is nil here."
     v = _clamp(avg("dep_rate", 0.08), 0.02, 0.50)
     d["dep_rate"] = [v] * N
     note["dep_rate"] = f"The average over {span}." if v == avg("dep_rate") else f"Held at {_pc(v)}, inside the 2% to 50% the rules allow."
@@ -293,13 +333,13 @@ def _industrial(a: Auto) -> None:
         d[k] = _path(s[k][-1] or 0.0, avg(k))
         note[k] = f"{_pc(s[k][-1] or 0)} of sales last year, moving to the average over {span}, {_pc(avg(k))}."
     rates = [x for x in s["tax_rate"][lo:] if x is not None and 0 < x < 0.6]
-    t0 = _clamp(statistics.fmean(rates), 0.15, 0.35) if rates else TAX
-    d["tax_rate"] = _path(t0, TAX)
-    note["tax_rate"] = f"From {_pc(t0)}, {'the average it paid' if rates else 'the standard rate, as it paid none we can use'}, to 25.2%, the rate most Indian companies now pay."
+    t0 = _clamp(statistics.fmean(rates), 0.15, 0.35) if rates else K.tax
+    d["tax_rate"] = _path(t0, K.tax)
+    note["tax_rate"] = f"From {_pc(t0)}, {'the average it paid' if rates else 'the standard rate, as it paid none we can use'}, to {K.tax_note}."
     ir = avg("interest_rate", 0.09) if r["total_debt"][-1] > 0 else 0.09
-    v = _clamp(ir, 0.05, 0.14)
+    v = _clamp(ir, *K.ir)
     d["interest_rate"] = [v] * N
-    note["interest_rate"] = "It owes nothing, so this is not used." if r["total_debt"][-1] <= 0 else f"Interest was {_pc(ir)} of opening debt on average." + ("" if v == ir else f" We hold it at {_pc(v)}, inside the 5% to 14% the rules allow.")
+    note["interest_rate"] = "It owes nothing, so this is not used." if r["total_debt"][-1] <= 0 else f"Interest was {_pc(ir)} of opening debt on average." + ("" if v == ir else f" We hold it at {_pc(v)}, inside the {_pc(K.ir[0], 0)} to {_pc(K.ir[1], 0)} the rules allow.")
     cy = avg("cash_yield", 0.06)
     v = _clamp(cy, 0.0, 0.09)
     d["cash_yield"] = [v] * N
@@ -312,24 +352,24 @@ def _industrial(a: Auto) -> None:
     note["net_borrowing"] = "Debt is held where it is. If cash runs below zero in the forecast, the checks say so."
     note["associates_payout"] = "Associates are added at book value, so nothing is taken from their profit here."
 
-    beta = _beta(m, note)
-    ke = RF + beta * ERP
-    kd = _clamp(ir, 0.07, 0.12)
+    beta = _beta(m, note, K.index)
+    ke = K.rf + beta * K.erp
+    kd = _clamp(ir, *K.kd)
     roll, dps = _market(rec, h.ends[-1], note)
-    vi = ValuationInputs(RF, beta, ERP, kd, 0.05, m["price"], m["shares"], mid_year=True, roll_forward_years=roll, dividends_since_valuation_date=dps, ronic=0.2, fade_years=10, fade_return_floor=True)
-    w = wacc(vi, r["total_debt"][-1], TAX)[0]
-    vi.terminal_growth = round(max(0.02, min(G_FOREVER, w - SPREAD, g5)), 4)
+    vi = ValuationInputs(K.rf, beta, K.erp, kd, K.g_forever, m["price"], m["shares"], mid_year=True, roll_forward_years=roll, dividends_since_valuation_date=dps, ronic=0.2, fade_years=10, fade_return_floor=True)
+    w = wacc(vi, r["total_debt"][-1], K.tax)[0]
+    vi.terminal_growth = round(max(0.02, min(K.g_forever, w - SPREAD, g5)), 4)
     used = [r["equity"][i] + r["total_debt"][i] - r["cash"][i] - r["investments"][i] for i in range(lo, n)]
     ebit = r["ebit"][lo:]
-    roce = statistics.fmean(e * (1 - TAX) / u for e, u in zip(ebit, used) if u > 0) if any(u > 0 for u in used) else 0.4
+    roce = statistics.fmean(e * (1 - K.tax) / u for e, u in zip(ebit, used) if u > 0) if any(u > 0 for u in used) else 0.4
     vi.ronic = round(_clamp((w + roce) / 2, w + 0.005, max(0.20, w + 0.005)), 3)
     vi.fade_return_cap = round(max(roce, vi.ronic), 4)
-    note["risk_free_rate"], note["equity_risk_premium"] = RF_NOTE, ERP_NOTE
-    note["pre_tax_cost_of_debt"] = f"What it pays on its debt, {_pc(ir)}, kept between 7% and 12%." if r["total_debt"][-1] > 0 else "It owes nothing today. This is the rate a sound company would pay."
-    note["terminal_growth"] = "5%, kept below the riskless rate." if vi.terminal_growth == G_FOREVER else (f"{_pc(vi.terminal_growth)}, no more than the forecast reaches by {_fy(h.years[-1] + N)}." if vi.terminal_growth == round(g5, 4) else f"{_pc(vi.terminal_growth)}: with a cost of capital of {_pc(w)}, a higher rate would let the far future swamp the rest.")
+    note["risk_free_rate"], note["equity_risk_premium"] = K.rf_note, K.erp_note
+    note["pre_tax_cost_of_debt"] = f"What it pays on its debt, {_pc(ir)}, kept between {_pc(K.kd[0], 1 if K.kd[0] * 1000 % 10 else 0)} and {_pc(K.kd[1], 0)}." if r["total_debt"][-1] > 0 else "It owes nothing today. This is the rate a sound company would pay."
+    note["terminal_growth"] = f"{_pc(K.g_forever, 0)}, kept below the riskless rate." if vi.terminal_growth == K.g_forever else (f"{_pc(vi.terminal_growth)}, no more than the forecast reaches by {_fy(h.years[-1] + N)}." if vi.terminal_growth == round(g5, 4) else f"{_pc(vi.terminal_growth)}: with a cost of capital of {_pc(w)}, a higher rate would let the far future swamp the rest.")
     note["ronic"] = f"Its business earned {_pc(roce)} after tax on the capital in use. New money is assumed to earn halfway between that and the {_pc(w)} it costs, never above 20%, because rivals follow high returns."
     note["fade_years"] = "Growth and returns settle over the ten years after the forecast. In those years new money earns at most what the business earns on its capital now, and never less than it costs, since a company can stop investing."
-    a.project = Project(rec["name"], rec["sym"], "INR", "crore", hist, Drivers(d), vi, notes=note)
+    a.project = Project(rec["name"], rec["sym"], "USD" if rec.get("cc") == "US" else "INR", "million" if rec.get("cc") == "US" else "crore", hist, Drivers(d), vi, notes=note)
     a.drivers, a.vi = d, vi
 
     # A lending arm pays its interest inside operating costs, so the cash flows already bear it. Its borrowings must not come off the value a second time.
@@ -389,8 +429,9 @@ def _financial(a: Auto) -> None:
     if bv[-1] <= 0 or not roe:
         a.reason = "Its net worth is negative, so there is nothing for a return on net worth to apply to."
         return
-    beta = _beta(m, note)
-    ke = RF + beta * ERP
+    K = rules(rec)
+    beta = _beta(m, note, K.index)
+    ke = K.rf + beta * K.erp
     r_hist = statistics.fmean(roe)
     r0 = _clamp(r_hist, 0.0, 0.35)
     lr = round((r0 + ke) / 2, 3)
@@ -403,12 +444,12 @@ def _financial(a: Auto) -> None:
     span = _fy(h.years[-1]) if len(roe) == 1 else f"{_fy(h.years[-len(roe)])} to {_fy(h.years[-1])}"
     note["roe"] = f"It earned {_pc(r_hist)} on {'average' if n > 1 else 'closing'} net worth {'over ' if len(roe) > 1 else 'in '}{span}." + ("" if r0 == r_hist else f" We start at {_pc(r0)}, the {'most' if r0 < r_hist else 'least'} the rules allow.") + f" We move a quarter of the way to the {_pc(ke)} shareholders ask for by {_fy(h.years[-1] + N)}, and half the way in the ten years after."
     note["payout"] = (f"Dividends of the last twelve months, ₹{ttm:g} a share, are {_pc(pay0, 0)} of the profit of {_fy(h.years[-1])}." if ttm else "It paid no dividend in the last twelve months.") + (" Raised where needed, so net worth never grows more than 20% a year." if pay != [pay0] * N else "")
-    note["risk_free_rate"], note["equity_risk_premium"] = RF_NOTE, ERP_NOTE
+    note["risk_free_rate"], note["equity_risk_premium"] = K.rf_note, K.erp_note
     note["long_run_roe"] = f"Halfway between the {_pc(r0)} it earns now and the {_pc(ke)} shareholders ask for. High returns draw rivals, and poor ones draw repairs."
-    g = round(max(0.02, min(G_FOREVER, ke - SPREAD, lr * 0.8)), 4)
-    note["terminal_growth"] = "5%, kept below the riskless rate." if g == G_FOREVER else f"{_pc(g)}, held down so that growth never needs more than its profit can fund."
+    g = round(max(0.02, min(K.g_forever, ke - SPREAD, lr * 0.8)), 4)
+    note["terminal_growth"] = f"{_pc(K.g_forever, 0)}, kept below the riskless rate." if g == K.g_forever else f"{_pc(g)}, held down so that growth never needs more than its profit can fund."
     a.bv0, a.drivers = bv[-1], {"roe": roe_path, "payout": pay}
-    a.vi = eqm.EquityInputs(RF, beta, ERP, g, lr, m["price"], m["shares"], roll, dps)
+    a.vi = eqm.EquityInputs(K.rf, beta, K.erp, g, lr, m["price"], m["shares"], roll, dps)
     if r_hist <= 0:
         a.caveats.append("It has lost money on average, so the forecast starts from no profit at all.")
     if min(roe) < max(roe) - 0.08:

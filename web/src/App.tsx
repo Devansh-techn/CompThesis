@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, fmt, type Accounts, type CompanyListItem, type Features } from './api'
+import { api, fmt, type Accounts, type CompanyListItem, type Features, setMarket } from './api'
 import { AccountProvider, useAccount } from './account'
 import { Brand } from './brand'
 import { AccountPage, type Mode } from './AccountPage'
@@ -110,7 +110,7 @@ function Inside({ view, features }: { view: View; features: Features | null }) {
   const [all, allErr] = useUniverse()
   const row = view.kind === 'company' ? all?.rows.find((r) => r.id === view.id) : undefined
   const co: CompanyListItem | undefined = view.kind !== 'company' ? undefined : list?.find((c) => c.id === view.id)
-    ?? (row && { id: row.id, name: row.name, ticker: row.sym, sector: row.ind, price: row.price, value: row.value, price_date: all?.date, auto: true })
+    ?? (row && { id: row.id, name: row.name, ticker: row.sym, sector: row.ind, price: row.price, value: row.value, price_date: row.date ?? all?.date, auto: true })
   useEffect(() => {
     const part = view.kind === 'models' && view.at ? document.getElementById(view.at) : null
     if (part) part.scrollIntoView(); else window.scrollTo(0, 0)
@@ -118,8 +118,9 @@ function Inside({ view, features }: { view: View; features: Features | null }) {
   useEffect(() => {
     const tab = view.kind === 'company' && view.tab !== 'overview' ? `, ${tabName(view.tab, co?.engine)}` : ''
     document.title = co ? `${co.short_name ?? co.name}${tab}${co.value ? `: ${fmt.inr(co.value)} against ${fmt.price(co.price)}` : ''}, CompThesis`
-      : view.kind === 'extract' ? 'Read a filing, CompThesis' : view.kind === 'models' ? 'The models, CompThesis' : 'CompThesis: valuation models for Indian companies, from their filings'
+      : view.kind === 'extract' ? 'Read a filing, CompThesis' : view.kind === 'models' ? 'The models, CompThesis' : 'CompThesis: valuation models for listed companies, from their filings'
   }, [view, co])
+  setMarket(view.kind === 'company' && view.id.startsWith('us-') ? 'US' : 'IN')    // before anything below draws a figure
   const top = <Masthead view={view} features={features} />
   const others = co && !co.auto ? list?.filter((c) => !c.error && c.id !== co.id) ?? [] : []
   return (

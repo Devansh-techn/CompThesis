@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { fmt, type Check as CheckT, type Driver, type Grid2, type Heat as HeatT, type Input, type Lever, type Line, type Link } from './api'
+import { fmt, unit, type Check as CheckT, type Driver, type Grid2, type Heat as HeatT, type Input, type Lever, type Line, type Link } from './api'
 import { useAccount } from './account'
 import { Check, Download, Flag } from './icons'
 
@@ -52,7 +52,7 @@ export function Trace({ sheet, model }: { sheet?: string | null; model: string }
 }
 
 /* ---------------------------------------------------------------- tables */
-export function Table({ t, head = '₹ crore', caption }: { t: Grid2; head?: string; caption?: string }) {
+export function Table({ t, head = unit(), caption }: { t: Grid2; head?: string; caption?: string }) {
   const fc = (i: number) => (t.fc != null && t.fc > 0 && i >= t.fc ? 'fc' : '')
   const feeds = t.rows.some((r) => r.feeds)
   return (

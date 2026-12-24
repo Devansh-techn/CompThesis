@@ -47,12 +47,12 @@ export function Finder({ big = false, prices = true, hint, button, onOpen }: Fin
     <div className={`finder${big ? ' big' : ''}`} ref={box}>
       <Search />
       <input type="search" role="combobox" aria-label="Find a company" aria-expanded={show} aria-controls={`${id}-l`} aria-autocomplete="list" aria-activedescendant={show && hits[at] ? `${id}-${at}` : undefined}
-        placeholder={hint ?? (big ? 'Name or NSE symbol' : 'Find a company')} value={text} autoComplete="off" spellCheck={false} onChange={(e) => { setText(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)} onKeyDown={key} />
+        placeholder={hint ?? (big ? 'Name, NSE symbol or US ticker' : 'Find a company')} value={text} autoComplete="off" spellCheck={false} onChange={(e) => { setText(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)} onKeyDown={key} />
       {button && <button className="cta" type="button" onClick={() => { if (hits.length) go(hits[at]); else if (text.trim()) setOpen(true); else onOpen?.() }}>{button}</button>}
       {show && <div className="hits">
         <ul id={`${id}-l`} role="listbox" aria-label="Companies">{hits.map((r, i) => (
-          <li key={r.id} id={`${id}-${i}`} role="option" aria-selected={i === at}><a href={`#/company/${r.id}`} tabIndex={-1} onPointerMove={() => setAt(i)}><span>{r.name}<small>{r.sym}{r.ind ? `, ${r.ind}` : ''}</small></span><span className="num">{!prices || r.price == null ? '' : fmt.price(r.price)}</span></a></li>))}</ul>
-        {!hits.length && <p role="status">{err ? `The list did not load (${err}). Reload the page.` : !u ? 'Loading the list' : 'No company on the NSE’s main board matches. Companies listed only on the BSE or the SME board are not covered.'}</p>}
+          <li key={r.id} id={`${id}-${i}`} role="option" aria-selected={i === at}><a href={`#/company/${r.id}`} tabIndex={-1} onPointerMove={() => setAt(i)}><span>{r.name}<small>{r.sym}{r.cc === 'US' ? ', US' : ''}{r.ind ? `, ${r.ind}` : ''}</small></span><span className="num">{!prices || r.price == null ? '' : fmt.price(r.price, r.cc)}</span></a></li>))}</ul>
+        {!hits.length && <p role="status">{err ? `The list did not load (${err}). Reload the page.` : !u ? 'Loading the list' : 'No company matches. Covered: the NSE’s main board and the largest Nasdaq and NYSE companies. Companies listed only on the BSE or the SME board are not.'}</p>}
       </div>}
     </div>
   )

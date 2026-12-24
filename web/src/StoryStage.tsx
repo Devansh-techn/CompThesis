@@ -1,5 +1,5 @@
 import { useId, useMemo } from 'react'
-import { fmt, type Story } from './api'
+import { fmt, R, U, unit, type Story } from './api'
 import { clamp, mix } from './motion'
 import { Hatch } from './rule'
 
@@ -64,7 +64,7 @@ export function StoryStage({ s, k, W, H, mark = 1 }: { s: Story; k: number; W: n
 
       {paper > 0 && <g opacity={paper} transform={`translate(0 ${(1 - paper) * 60})`} fill="var(--ink)" fontSize={fs}>
         <text x={sx + pad} y={sheetTop + (small ? 24 : 42)} fontSize={small ? 15 : 22} fontFamily="var(--serif)">{s.name}, {s.sheet.title.toLowerCase()}</text>
-        <text x={sx + pad} y={sheetTop + (small ? 41 : 64)} fontSize={small ? 10.5 : 13} fill="var(--ink-3)">{small ? '₹ crore, as reported' : `${s.sheet.source}. ₹ crore`}</text>
+        <text x={sx + pad} y={sheetTop + (small ? 41 : 64)} fontSize={small ? 10.5 : 13} fill="var(--ink-3)">{small ? `${unit()}, as reported` : `${s.sheet.source}. ₹ crore`}</text>
         {s.sheet.cols.map((c, j) => <text key={c} x={sx + pad + labelW + cw * (j + 1) - 6} y={line(0) - 8} textAnchor="end" fill="var(--ink-3)">{c}</text>)}
         {s.sheet.rows.map((r, i) => (
           <g key={r.label} fontWeight={r.total ? 600 : 400}>
@@ -77,16 +77,16 @@ export function StoryStage({ s, k, W, H, mark = 1 }: { s: Story; k: number; W: n
       <g fill="var(--cover-ink-2)" fontSize={F} textAnchor="middle">
         {near(1) > 0 && <g opacity={near(1)}>
           {s.years.map((y, i) => <text key={y} x={(W / s.years.length) * (i + 0.5)} y={base + (small ? 20 : 28)}>{small ? y % 100 : fy(y)}</text>)}
-          {[hist - 1, s.years.length - 1].map((i) => <text key={i} textAnchor="end" x={frames[1][i].x + frames[1][i].w} y={frames[1][i].y - 14} fill="var(--cover-ink)" fontSize={small ? 14 : 19}>₹{fmt.num(s.revenue[i])} cr</text>)}
+          {[hist - 1, s.years.length - 1].map((i) => <text key={i} textAnchor="end" x={frames[1][i].x + frames[1][i].w} y={frames[1][i].y - 14} fill="var(--cover-ink)" fontSize={small ? 14 : 19}>{R()}{fmt.num(s.revenue[i])} {U() === 'crore' ? 'cr' : 'mn'}</text>)}
           <path d={`M${(W / s.years.length) * hist} ${top - 20}V${base + 6}`} stroke="var(--cover-line)" />
         </g>}
         {(near(2) > 0 || near(3) > 0) && <g opacity={Math.max(near(2), near(3))}>{s.flows.years.map((y, i) => (!small || i % 2 === 0) && <text key={y} x={(W / n) * (i + 0.5)} y={base + (small ? 20 : 28)}>{small ? y % 100 : fy(y)}</text>)}</g>}
-        {near(2) > 0 && <text opacity={near(2)} x={W} y={at(last).y - 14} textAnchor="end" fill="var(--cover-ink)" fontSize={small ? 14 : 19}>₹{fmt.num(s.flows.vals[last])} cr</text>}
-        {near(3) > 0 && <g opacity={near(3)}>{[true, false].map((back) => <text key={String(back)} x={W} y={frames[3][hist + last].y - 16} textAnchor="end" {...(back ? { stroke: 'var(--cover)', strokeWidth: 10, strokeLinejoin: 'round' as const } : {})} fill="var(--cover-ink)" fontSize={small ? 14 : 19}>₹{fmt.num(s.flows.pv[last])} cr today</text>)}</g>}
+        {near(2) > 0 && <text opacity={near(2)} x={W} y={at(last).y - 14} textAnchor="end" fill="var(--cover-ink)" fontSize={small ? 14 : 19}>{R()}{fmt.num(s.flows.vals[last])} {U() === 'crore' ? 'cr' : 'mn'}</text>}
+        {near(3) > 0 && <g opacity={near(3)}>{[true, false].map((back) => <text key={String(back)} x={W} y={frames[3][hist + last].y - 16} textAnchor="end" {...(back ? { stroke: 'var(--cover)', strokeWidth: 10, strokeLinejoin: 'round' as const } : {})} fill="var(--cover-ink)" fontSize={small ? 14 : 19}>{R()}{fmt.num(s.flows.pv[last])} cr today</text>)}</g>}
         {near(4) > 0 && <g opacity={near(4)} textAnchor="start">{parts.map(([lab, x0, x1, v], i) => small ? (
-          <g key={lab}><text x="0" y={mid + bh + 34 + i * 26} fill="var(--cover-ink)" fontSize="14">₹{fmt.num(v)} cr</text><text x="110" y={mid + bh + 34 + i * 26}>{lab}</text></g>
+          <g key={lab}><text x="0" y={mid + bh + 34 + i * 26} fill="var(--cover-ink)" fontSize="14">{R()}{fmt.num(v)} {U() === 'crore' ? 'cr' : 'mn'}</text><text x="110" y={mid + bh + 34 + i * 26}>{lab}</text></g>
         ) : (
-          <g key={lab}><path d={`M${x0 + 0.5} ${mid + bh + 10}v8H${x1 - 1}v-8`} stroke="var(--cover-ink-2)" fill="none" /><text x={x0} y={mid + bh + 46} fill="var(--cover-ink)" fontSize="19">₹{fmt.num(v)} cr</text><text x={x0} y={mid + bh + 68}>{lab}</text></g>))}
+          <g key={lab}><path d={`M${x0 + 0.5} ${mid + bh + 10}v8H${x1 - 1}v-8`} stroke="var(--cover-ink-2)" fill="none" /><text x={x0} y={mid + bh + 46} fill="var(--cover-ink)" fontSize="19">{R()}{fmt.num(v)} {U() === 'crore' ? 'cr' : 'mn'}</text><text x={x0} y={mid + bh + 68}>{lab}</text></g>))}
         </g>}
       </g>
 
