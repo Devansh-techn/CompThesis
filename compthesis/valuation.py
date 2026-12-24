@@ -158,18 +158,22 @@ def associates_value(fin: Financials, vi: ValuationInputs, ke: float, g: float) 
 
 
 def fade_stage(nopat_n: float, fcff_n: float, g_start: float, g: float, ronic_t: float, years: int,
-               w: float, n_explicit: int, mid_year: bool) -> Dict[str, List[float]]:
+               w: float, n_explicit: int, mid_year: bool, floor: Optional[float] = None, cap: Optional[float] = None) -> Dict[str, List[float]]:
     """Stage 2: growth fades linearly from g_start to g, and return on new capital fades from the level
     implied by the final explicit year (g_start / reinvestment rate) to the terminal RONIC.
     FCFF_s = NOPAT_s * (1 - g_s / RONIC_s)."""
     shift = 0.5 if mid_year else 0.0
     rr_n = 1 - fcff_n / nopat_n if nopat_n else 0.0
     ronic_start = g_start / rr_n if rr_n > 0 else ronic_t
+    if cap is not None:
+        ronic_start = min(ronic_start, cap)
+    if floor is not None:
+        ronic_start = max(ronic_start, floor)
     out: Dict[str, List[float]] = {k: [] for k in ("growth", "ronic", "reinvestment_rate", "nopat", "fcff", "period", "pv")}
     nopat = nopat_n
     for s_ in range(1, years + 1):
         gs = g_start + (g - g_start) * s_ / years
-        rs = ronic_start + (ronic_t - ronic_start) * s_ / years
+        rs = ronic_start * (1 - s_ / years) + ronic_t * s_ / years      # exact at the end, however high the start
         nopat = nopat * (1 + gs)
         rr = gs / rs
         f = nopat * (1 - rr)
@@ -210,7 +214,7 @@ def run_dcf(fin: Financials, vi: ValuationInputs, wacc_delta: float = 0.0, tg_de
             return None
         pv_ = [f / (1 + ww) ** (k + 1 - shift) for k, f in enumerate(fcff)]
         if L:
-            st2 = fade_stage(nopat_n, fcff[-1], g_start, gg, vi.ronic, L, ww, N, vi.mid_year)
+            st2 = fade_stage(nopat_n, fcff[-1], g_start, gg, vi.ronic, L, ww, N, vi.mid_year, w if vi.fade_return_floor else None, vi.fade_return_cap)   # the run's own rate, for every cell of the grid
             tv_ = terminal_value(0.0, st2["nopat"][-1], ww, gg, vi.ronic)
             pv_tv_ = tv_ / (1 + ww) ** (N + L - shift)
         else:

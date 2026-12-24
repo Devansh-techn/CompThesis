@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from api import accounts
+from compthesis import universe
 from compthesis.workspace import Case, CaseError, company_workspace, is_bank
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,10 +31,10 @@ OUT = os.environ.get("COMPTHESIS_OUT", os.path.join(ROOT, "out"))
 # Public hosting: no uploads from strangers and no calls to a local model. Vercel sets VERCEL by itself.
 PUBLIC = os.environ.get("COMPTHESIS_PUBLIC", "").lower() in ("1", "true", "yes") or bool(os.environ.get("VERCEL"))
 FRONT = "asian_paints"                             # the company the landing page follows
-SHARED = {"/", "/api/landing", "/api/companies"}   # and each company's own page, added below
+SHARED = {"/", "/api/landing", "/api/companies", "/api/universe"}   # and each company's own page, added below
 MEMBERS = [Depends(accounts.signed_in)]            # files and uploads need an account; looking around does not
 
-app = FastAPI(title="CompThesis API", version="0.16")
+app = FastAPI(title="CompThesis API", version="0.17")
 app.add_middleware(GZipMiddleware, minimum_size=2000)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
@@ -47,10 +48,16 @@ async def headers(request, call_next):
     r.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     if request.url.path.startswith("/assets/"):          # file names carry a content hash
         r.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-    elif PUBLIC and request.method == "GET" and r.status_code == 200 and request.url.path in SHARED:
+    elif PUBLIC and request.method == "GET" and r.status_code == 200 and (request.url.path in SHARED or _company_page(request.url.path)):
         # The same for every visitor until the next deployment, so the network edge may answer.
         r.headers["Cache-Control"] = "public, max-age=0, s-maxage=86400"
     return r
+
+
+def _company_page(path: str) -> bool:
+    """/api/companies/<id> and nothing below it: a published model, the same for everyone."""
+    parts = path.split("/")
+    return len(parts) == 4 and parts[:3] == ["", "api", "companies"]
 
 
 # ------------------------------------------------------------------ helpers
@@ -111,7 +118,16 @@ def _files(cid: str, ticker: str) -> Dict[str, Optional[str]]:
     return {k: f"/api/companies/{cid}/files/{k}" if _file_path(cid, ticker, k) else None for k in NAMES}
 
 
-SHARED |= {f"/api/companies/{cid}" for cid in _company_dirs()}
+def _by_rule(cid: str) -> bool:
+    """An NSE company nobody has researched by hand: its model is built when it is opened."""
+    return cid not in _company_dirs() and universe.record(cid) is not None
+
+
+@lru_cache(maxsize=64)
+def _built(cid: str) -> Dict:
+    w = universe.workspace(cid)
+    w["files"] = {k: None for k in NAMES} | ({"model": f"/api/companies/{cid}/files/model"} if w["engine"] == "fcff" else {})
+    return w
 
 
 # ------------------------------------------------------------------ endpoints
@@ -189,7 +205,20 @@ def companies() -> List[Dict]:
 @app.get("/api/companies/{cid}")
 def company(cid: str) -> Dict:
     """Every model for one company: filings, ratios, drivers, statements, valuation, cases, peers and checks."""
-    return _workspace(cid)
+    return _built(cid) if _by_rule(cid) else _workspace(cid)
+
+
+@app.get("/api/universe")
+def every_company() -> Dict:
+    """One short row for every company on the NSE's main board, largest first: enough to search, list and compare."""
+    keep = ("id", "sym", "name", "ind", "kind", "price", "value", "mcap", "need")
+    ours = {}
+    for cid in universe.FULL.values():                  # where someone has done the research, theirs is the value shown
+        if cid in _company_dirs():
+            r = _workspace(cid)["result"]
+            ours[cid] = {"id": cid, "value": r["value"], "price": r["price"], "need": None}
+    rows = [[{**r, **ours.get(universe.FULL.get(r["id"], ""), {})}.get(k) for k in keep] for r in universe.index()]
+    return {"cols": keep, "rows": rows, "date": universe.price_date(), "full": list(ours), "middle": universe.middle()}
 
 
 class CaseBody(BaseModel):
@@ -201,17 +230,34 @@ class CaseBody(BaseModel):
 @app.post("/api/companies/{cid}/case")
 def run_case(cid: str, body: CaseBody) -> Dict:
     """Re-run every model with the reader's own assumptions. Nothing is saved."""
-    base = _dir(cid)
+    ruled = _by_rule(cid)
+    base = None if ruled else _dir(cid)
     try:
+        if ruled:
+            return universe.workspace(cid, Case(body.levers, body.drivers, body.inputs), False)
         return company_workspace(base, Case(body.levers, body.drivers, body.inputs), False, _loaded(base, _stamp(base)))
     except (CaseError, ValueError, OverflowError, ZeroDivisionError) as e:
         raise HTTPException(422, str(e) or "These assumptions do not work together")
+
+
+def _made(cid: str, kind: str) -> Response:
+    """The workbook of a company modelled by rule, written on request and not kept."""
+    if kind != "model" or not _built(cid)["files"]["model"]:
+        raise HTTPException(404, "There is no such file for this company")
+    with tempfile.TemporaryDirectory() as t:
+        path = universe.workbook(cid, os.path.join(t, "model.xlsx"))
+        with open(path, "rb") as f:
+            body = f.read()
+    name = NAMES["model"].format(_built(cid)["ticker"].replace("&", "_and_").replace(" ", "_"))
+    return Response(body, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @app.get("/api/companies/{cid}/files/{kind}", dependencies=MEMBERS)
 def download(cid: str, kind: str):
     if kind not in NAMES:
         raise HTTPException(404, "Unknown file")
+    if _by_rule(cid):
+        return _made(cid, kind)
     path = _file_path(cid, _workspace(cid)["ticker"], kind)
     if not path:
         raise HTTPException(404, "File not generated yet; run the CLI first")
@@ -227,6 +273,8 @@ def commentary(cid: str, model: str = "llama3.1") -> Dict:
     from compthesis.forecast import forecast
     if PUBLIC:
         raise HTTPException(403, "The local AI is switched off on the public site")
+    if _by_rule(cid):
+        raise HTTPException(400, "The local AI only words the companies researched by hand")
     base = _dir(cid)
     if is_bank(base):
         raise HTTPException(400, "Movement rules cover industrial companies only")

@@ -9,3 +9,5 @@ web/tsconfig*.tsbuildinfo
 .DS_Store
 # company documents: see data/SOURCES.md
 data/*/sources/
+# downloads made by tools/universe
+work/

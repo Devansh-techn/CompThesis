@@ -12,6 +12,8 @@ export const isTab = (t: string): t is Tab => TABS.some(([k]) => k === t)
 const modelId = (name: string) => MODELS.find((m) => m.match.includes(name))?.id ?? 'reported'
 const cases = (c: Case) => Object.keys(c.levers).length + Object.keys(c.drivers).length + Object.keys(c.inputs).length
 const same = (a: number, b: number) => Math.abs(a - b) < 1e-9
+/** Whose figure it is: the reader's, ours, or what the fixed rules came to. */
+const whose = (mine: boolean, auto?: boolean) => (mine ? 'your' : auto ? 'the rules’' : 'our')
 
 /** A section for one model: the question it answers and its answer stand beside the working. */
 function ModelSection({ link, note, children }: { link: Link; note?: ReactNode; children: ReactNode }) {
@@ -24,11 +26,11 @@ const link = (m: Model, tab: Tab, n = 0) => m.chain.filter((x) => x.tab === tab)
 const fys = (ys: number[]) => ys.map((y) => `FY${y % 100}`)
 
 function Filings({ pub, m }: P) {
-  const src = pub.reported[0].sources ?? []
+  const src = pub.reported[0]?.sources ?? []
   const main = pub.reported.filter((t) => !t.title.startsWith('Note')), notes = pub.reported.filter((t) => t.title.startsWith('Note'))
   return (
     <>
-      <ModelSection link={link(m, 'filings')} note={<p>{pub.reported_basis}. The last column shows the line of our standard layout each figure goes into.</p>}>
+      <ModelSection link={link(m, 'filings') ?? { tab: 'filings', name: 'Reported statements', q: 'What did the company report?', out: `${src.length === 1 ? 'One yearly filing' : `${src.length} yearly filings`} with the NSE`, sheet: '' }} note={<p>{pub.reported_basis}. {pub.auto ? 'Lines the company left blank are not shown.' : 'The last column shows the line of our standard layout each figure goes into.'}</p>}>
         <div>
           <h3>Where each year was copied from</h3>
           <dl className="origins narrow">{[...src].reverse().map((s) => <div key={s.year}><dt>FY{s.year % 100}</dt><dd>{s.url ? <a href={s.url} target="_blank" rel="noreferrer">{s.text}</a> : s.text}</dd></div>)}</dl>
@@ -36,7 +38,7 @@ function Filings({ pub, m }: P) {
         <div><h3>{main[0].title}, as reported</h3><Table t={main[0]} /></div>
       </ModelSection>
       {main.slice(1).map((t) => <Section key={t.title} id={t.title} title={`${t.title}, as reported`} note={t.sources?.length ? `FY${t.sources[t.sources.length - 1].year % 100}: ${t.sources[t.sources.length - 1].text}` : undefined}><Table t={t} /></Section>)}
-      {notes.length > 0 && <Section id="notes" title="Figures from the notes" note="Needed to split lines the statements report as one.">{notes.map((t) => <div key={t.title}><h3>{t.title.replace(/^Note: ./, (x) => x.slice(6).toUpperCase())}</h3><Table t={t} /></div>)}</Section>}
+      {notes.length > 0 && <Section id="notes" title="Figures from the notes" note={pub.auto ? 'As the company splits them in its last filing.' : 'Needed to split lines the statements report as one.'}>{notes.map((t) => <div key={t.title}><h3>{t.title.replace(/^Note: ./, (x) => x.slice(6).toUpperCase())}</h3><Table t={t} /></div>)}</Section>}
     </>
   )
 }
@@ -79,11 +81,11 @@ function Forecast({ pub, m, setDriver }: P) {
   const reasons = <button className="btn" aria-pressed={open} onClick={() => setOpen(!open)}>{open ? 'Hide every reason' : 'Show every reason'}</button>
   return (
     <>
-      <ModelSection link={link(m, 'forecast')} note={<><p><b className="blue">Blue figures</b> are yours to change. Every statement and the value run again when you do. Our figure shows when you point at a changed one.</p>{reasons}</>}>
+      <ModelSection link={link(m, 'forecast')} note={<><p><b className="blue">Underlined figures</b> are yours to change. Every statement and the value run again when you do. {pub.auto ? 'The rule’s figure' : 'Our figure'} shows when you point at a changed one.</p>{reasons}</>}>
         {m.drivers.map((g) => <div key={g.title}><h3>{g.title}</h3><DriverTable rows={g.rows} hist={hist} years={years} onSet={setDriver} open={open} /></div>)}
       </ModelSection>
       {m.segments && <Section id="build" title="Sales by business" note={pub.segment_source ? <Source text={pub.segment_source} /> : undefined}><Table t={m.segments} /></Section>}
-      <Section id="effect" title="What the assumptions produce" note="Bars and lines in reported and forecast years. Change a figure above and yours turn blue, with ours marked beside them."><Charts pub={pub} m={m} only={[0, 1]} /></Section>
+      <Section id="effect" title="What the assumptions produce" note="Bars and lines in reported and forecast years. Change a figure above and yours turn coral, with the first ones marked beside them."><Charts pub={pub} m={m} only={[0, 1]} /></Section>
     </>
   )
 }
@@ -106,7 +108,7 @@ function Statements({ m }: P) {
 
 const CAPITAL = ['risk_free_rate', 'beta', 'equity_risk_premium', 'pre_tax_cost_of_debt', 'tax_rate']
 function Valuation({ m, setInput }: P) {
-  const links = m.chain.filter((x) => x.tab === 'valuation'), bank = m.engine === 'bank'
+  const links = m.chain.filter((x) => x.tab === 'valuation'), bank = m.engine === 'bank' || m.engine === 'equity'
   const cap = m.inputs.filter((x) => CAPITAL.includes(x.key)), rest = m.inputs.filter((x) => !CAPITAL.includes(x.key))
   return (
     <>
@@ -119,9 +121,9 @@ function Valuation({ m, setInput }: P) {
         <div className="two"><div><h3>What happens after that</h3><Inputs rows={rest} onSet={setInput} /></div><div><h3>Everything after FY{m.flows ? m.flows.years[m.flows.years.length - 1] % 100 : m.years[m.years.length - 1] % 100}</h3><Lines rows={m.terminal} /></div></div>
       </ModelSection>
       {m.subs && links[2] && <ModelSection link={links[2]}><Table t={m.subs} head="Company" /></ModelSection>}
-      <Section id="bridge" title="From business to share" note={bank ? 'In ₹ crore. Book value, plus the profit earned above the cost of equity, plus the subsidiaries.' : 'In ₹ crore. The business belongs to lenders first, then to shareholders.'}>
+      <Section id="bridge" title="From business to share" note={m.engine === 'equity' ? 'In ₹ crore. Net worth, plus the worth today of every future year’s profit above what shareholders ask for.' : bank ? 'In ₹ crore. Book value, plus the profit earned above the cost of equity, plus the subsidiaries.' : 'In ₹ crore. The business belongs to lenders first, then to shareholders.'}>
         <Bridge rows={m.bridge} />
-        <div className="two"><div><h3>To one share, on the price date</h3><Lines rows={[...m.fixed, { label: 'Value of one share', v: m.result.value, f: 'r2', total: true }]} /></div><div><h3>{m.multiples.title}</h3><Table t={m.multiples} head="Multiple" /></div></div>
+        <div className="two"><div><h3>To one share, on the price date</h3><Lines rows={[...m.fixed, ...(m.result.value == null ? [] : [{ label: 'Value of one share', v: m.result.value, f: 'r2', total: true }])]} /></div>{m.multiples && <div><h3>{m.multiples.title}</h3><Table t={m.multiples} head="Multiple" /></div>}</div>
       </Section>
     </>
   )
@@ -130,7 +132,7 @@ function Valuation({ m, setInput }: P) {
 const say = (l: Lever, coc: number) => (l.show === 'pp' ? fmt.pp(l.value) : l.show === 'pp2' ? fmt.pp(l.value, 2) : l.show === 'wacc' ? fmt.pct(coc + l.value, 2) : l.show === 'y0' ? `${l.value} years` : fmt.by(l.show, l.value))
 
 function Cases({ pub, m, mine, name, levers, coc, setLever, reset }: P & { levers: Lever[]; coc: number; setLever: (l: Lever, v: number) => void; reset: () => void }) {
-  const links = m.chain.filter((x) => x.tab === 'cases'), r = m.result, shown = useTween(r.value)
+  const links = m.chain.filter((x) => x.tab === 'cases'), r = m.result, shown = useTween(r.value ?? 0), auto = pub.auto
   const sc = m.scenarios ? [...m.scenarios].sort((a, b) => a.value - b.value) : null
   return (
     <>
@@ -138,82 +140,96 @@ function Cases({ pub, m, mine, name, levers, coc, setLever, reset }: P & { lever
         <div className="whatif">
           <div className="sliders">{levers.map((l) => <Slider key={l.key} l={l} text={say(l, coc)} onChange={(v) => setLever(l, v)} />)}</div>
           <div className="result">
-            <span>{mine ? 'With your assumptions' : 'With our assumptions'}</span>
-            <strong className="num">{fmt.inr(shown)}</strong>
+            <span>With {whose(mine, auto)} assumptions</span>
+            <strong className="num">{r.value == null ? 'None' : fmt.inr(shown)}</strong>
+            {r.value == null && <p className="note">{m.reason}</p>}
             <dl className="pairs">
-              <dt>Against the price</dt><dd className={r.upside < 0 ? 'neg' : 'pos'}>{fmt.pct(r.upside)}</dd>
-              <dt>Against our value</dt><dd>{mine ? `${r.value >= pub.result.value ? '+' : ''}${fmt.pct(r.value / pub.result.value - 1)}` : 'same'}</dd>
-              <dt>Rating</dt><dd className={`rate-${r.rating}`}>{fmt.rating(r.rating)}</dd>
+              <dt>Against the price</dt><dd className={(r.upside ?? 0) < 0 ? 'neg' : 'pos'}>{fmt.pct(r.upside)}</dd>
+              {pub.result.value != null && <><dt>Against {whose(false, auto)} value</dt><dd>{mine && r.value != null ? `${r.value >= pub.result.value ? '+' : ''}${fmt.pct(r.value / pub.result.value - 1)}` : 'same'}</dd></>}
+              {r.rating && <><dt>Rating</dt><dd className={`rate-${r.rating}`}>{fmt.rating(r.rating)}</dd></>}
             </dl>
-            <button className="btn" onClick={reset} disabled={!mine}>Back to our model</button>
+            <button className="btn" onClick={reset} disabled={!mine}>Back to {auto ? 'the rules' : 'our model'}</button>
           </div>
         </div>
       </ModelSection>
-      {sc && <Section id="scen" title={mine ? 'Bear, base and bull, from your case' : 'Bear, base and bull'} note="Each case runs the whole model again with the changes shown, on top of the figures in use now." aside={<Key items={[['solid', 'Value'], ['hatch', 'What the price asks beyond it']]} />}>
+      {sc && r.price != null && <Section id="scen" title={mine ? 'Bear, base and bull, from your case' : 'Bear, base and bull'} note="Each case runs the whole model again with the changes shown, on top of the figures in use now." aside={<Key items={[['solid', 'Value'], ['hatch', 'What the price asks beyond it']]} />}>
         <div className="scen">{sc.map((s) => (
           <div key={s.name}>
-            <div className="scen-name"><strong>{s.name}</strong><span>{s.growth === 0 && s.cogs === 0 && s.wacc === 0 && s.g === 0 ? 'The figures in use' : [s.growth && `growth ${fmt.pp(s.growth)}`, s.cogs && `cost of goods ${fmt.pp(s.cogs)}`, s.wacc && `cost of capital ${fmt.pp(s.wacc)}`, s.g && `growth for ever ${fmt.pp(s.g)}`].filter(Boolean).join(', ').replace(/^./, (x) => x.toUpperCase())}</span></div>
-            <CoverageRule price={r.price} value={s.value} name={`${name}, ${s.name}`} max={Math.max(1, ...sc.map((x) => x.value / r.price))} />
+            <div className="scen-name"><strong>{s.name}</strong><span>{s.growth === 0 && s.cogs === 0 && s.wacc === 0 && s.g === 0 ? 'The figures in use' : [s.growth && `growth ${fmt.pp(s.growth)}`, s.cogs && `${auto ? 'running costs' : 'cost of goods'} ${fmt.pp(s.cogs)}`, s.wacc && `cost of capital ${fmt.pp(s.wacc)}`, s.g && `growth for ever ${fmt.pp(s.g)}`].filter(Boolean).join(', ').replace(/^./, (x) => x.toUpperCase())}</span></div>
+            <CoverageRule price={r.price!} value={Math.max(s.value, 0)} name={`${name}, ${s.name}`} max={Math.max(1, ...sc.map((x) => x.value / r.price!))} />
             <div className="scen-fig"><span className="num">{fmt.inr(s.value)}</span><span>{fmt.pct(s.upside)}, weight {fmt.pct(s.p, 0)}</span></div>
           </div>))}
         </div>
-        {r.weighted != null && <p className="body">Weighted by how likely we think each case is, the shares are worth {fmt.inr(r.weighted)}.</p>}
+        {r.weighted != null && <p className="body">{auto ? 'Weighted one half for the base and a quarter for each of the others, the shares come to' : 'Weighted by how likely we think each case is, the shares are worth'} {fmt.inr(r.weighted)}.</p>}
       </Section>}
-      <Section id="sens" title="Value at each pair of assumptions" note={`In ₹ a share. The outlined cell is the figure in use. The deeper the red, the further below the ${fmt.price(r.price)} price; green is above it.`}>
-        {m.grids.map((g) => <Heat key={g.id} h={g} price={r.price} />)}
+      <Section id="sens" title="Value at each pair of assumptions" note={`In ₹ a share. The outlined cell is the figure in use. The deeper the coral, the further below the ${fmt.price(r.price)} price; teal is above it.`}>
+        {m.grids.map((g) => <Heat key={g.id} h={g} price={r.price ?? 1} />)}
       </Section>
       {links[1] ? <ModelSection link={links[1]}><Needs items={m.needs} /></ModelSection> : <Section id="reverse" title="What the price needs" note="The model run backwards, one assumption at a time."><Needs items={m.needs} /></Section>}
     </>
   )
 }
 
-function Peers({ m, mine, name }: P) {
+function Peers({ pub, m, mine, name }: P) {
   const l = link(m, 'peers')
+  if (!m.peers && pub.auto) return <Section id="peers" title={l.name} note={l.q}><p className="lead">There are too few companies like it to compare.</p><p className="body">The NSE names an industry only for its 750 largest companies, and at least three in the same one are needed. {name} rests on its own figures.</p></Section>
   if (!m.peers) return <Section id="peers" title={l.name} note={l.q}><p className="lead">Rivals have not been worked through for {name} yet.</p><p className="body">Its value rests on its own cash flows. See <a href="#/company/asian_paints/peers">Asian Paints</a> or <a href="#/company/hdfc_bank/peers">HDFC Bank</a> for how this model looks when it is built.</p></Section>
   const p = m.peers
   return (
     <>
       <ModelSection link={l}>
-        <Ranges rows={p.implied} value={m.result.value} price={m.result.price} mine={mine} />
-        <p className="body">Bars run from the cheapest rival to the dearest, with the middle one marked. This says what the market pays for similar businesses. It does not say the market is right, so it informs the rating and does not set it.</p>
+        {p.implied.length > 0 && m.result.value != null && m.result.price != null && <Ranges rows={p.implied} value={m.result.value} price={m.result.price} mine={mine} auto={pub.auto} />}
+        {p.implied.length > 0 && <p className="body">{pub.auto ? 'Bars run across the middle half of the group, with the middle company marked. This says what the market pays for companies of its kind. It does not say the market is right.' : 'Bars run from the cheapest rival to the dearest, with the middle one marked. This says what the market pays for similar businesses. It does not say the market is right, so it informs the rating and does not set it.'}</p>}
         <div><h3>The figures</h3><Table t={{ title: 'Rivals', cols: p.cols, fs: p.fs, fc: null, rows: p.rows }} head="Company" /></div>
       </ModelSection>
       <Section id="peer-src" title="How the figures were made"><p className="body small">{p.note}</p>
-        <dl className="origins narrow">{p.sources.map((s) => <div key={s.name}><dt>{s.url ? <a href={s.url} target="_blank" rel="noreferrer">{s.name}</a> : s.name}</dt><dd>{s.note || 'Taken from the linked filing as it stands.'}</dd></div>)}</dl>
+        {p.sources.length > 0 && <dl className="origins narrow">{p.sources.map((s) => <div key={s.name}><dt>{s.url ? <a href={s.url} target="_blank" rel="noreferrer">{s.name}</a> : s.name}</dt><dd>{s.note || 'Taken from the linked filing as it stands.'}</dd></div>)}</dl>}
       </Section>
     </>
   )
 }
 
-function ChecksTab({ m, mine }: P) {
+function ChecksTab({ pub, m, mine }: P) {
   const r = m.result
+  if (m.engine === 'none') return <Section id="checks" title="Checks on the filings" note="Totals the company printed, held against each other."><Checks items={m.checks} /></Section>
   return (
     <>
       <ModelSection link={link(m, 'checks')} note={mine ? <p>These are the checks on your case.</p> : undefined}><Checks items={m.checks} /></ModelSection>
-      <Section id="rule" title="How the rating is set" note="One rule for every company.">
-        <p className="lead">{mine ? 'Your' : 'Our'} value of {fmt.inr(r.value)} is {fmt.pct(Math.abs(r.upside))} {r.upside < 0 ? 'below' : 'above'} the price of {fmt.price(r.price)}, so the rating is {fmt.rating(r.rating)}.</p>
+      {pub.auto ? <Section id="rule" title="Why there is no rating"><p className="lead">A rating is a judgement, and nobody has judged this company.</p><p className="body">The rules turned its filings into a model. They have not read its annual report, met its rivals or followed its news. <a href="#/models/rules">What the rules are</a></p></Section> : <Section id="rule" title="How the rating is set" note="One rule for every company we research.">
+        <p className="lead">{mine ? 'Your' : 'Our'} value of {fmt.inr(r.value)} is {fmt.pct(Math.abs(r.upside ?? 0))} {(r.upside ?? 0) < 0 ? 'below' : 'above'} the price of {fmt.price(r.price)}, so the rating is {fmt.rating(r.rating)}.</p>
         <p className="body">Buy needs a value at least 15% above the price. Sell means at least 10% below it. Anything between is Hold.</p>
-      </Section>
-      <Section id="limits" title="What this model leaves out"><ul className="risks">{m.limits.map((x) => <li key={x}>{x}</li>)}</ul></Section>
+      </Section>}
+      <Section id="limits" title="What this model leaves out"><ul className="risks">{[...(m.caveats ?? []), ...m.limits].map((x) => <li key={x}>{x}</li>)}</ul></Section>
     </>
   )
 }
 
+const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
 function Overview({ pub, m, mine, name, id }: P & { id: string }) {
-  const c = pub.content
+  const c = pub.content, auto = pub.auto, p = m.place, last = pub.years[pub.n_hist - 1]
   return (
     <>
-      <Section id="chain" title={`How ${mine ? 'you' : 'we'} get to ${fmt.inr(m.result.value)}`} note={`${m.chain.length === 10 ? 'Ten' : m.chain.length} models, each feeding the next. Open any of them to see the working and change it.`}><Chain links={m.chain} id={id} /></Section>
-      <Section id="thesis" title="Why we say so" note={mine ? "Written for our own figures. It does not follow your changes." : undefined}><Thesis headline={c.headline} points={c.thesis} /></Section>
-      <Section id="needs" title="What the price needs" note="The model run backwards. Change one assumption until our value equals the price, and this is where it lands."><Needs items={m.needs} /></Section>
-      <Section id="risks" title="What could prove us wrong">
+      {auto && (m.engine !== 'none' || !!m.caveats?.length) && <Section id="read-first" title="Before you rely on it" note={<><a href="#/models/rules">What the rules are</a></>}>
+        <p className="lead">{m.engine === 'none' ? 'Rules read these filings. Nobody has reviewed them.' : 'Rules built this model from the company’s filings. Nobody has reviewed it, so it carries no rating.'}</p>
+        {!!m.caveats?.length && <ul className="risks">{m.caveats.map((x) => <li key={x}>{x}</li>)}</ul>}
+        {p && m.result.value != null && <p className="body">The rules find {fmt.pct(m.result.value / m.result.price!, 0)} of the price here, and {fmt.pct(p.middle, 0)} for the company in the middle. {p.below >= 0.5 ? `That is more than for ${fmt.pct(p.below, 0)}` : `That is less than for ${fmt.pct(1 - p.below, 0)}`} of the {fmt.num(p.n)} companies they can value.</p>}
+      </Section>}
+      {m.chain.length > 0 && <Section id="chain" title={m.result.value == null ? 'How the model runs' : `How ${mine ? 'you' : auto ? 'the rules' : 'we'} get to ${fmt.inr(m.result.value)}`} note={`${COUNT[m.chain.length] ?? m.chain.length} models, each feeding the next. Open any of them to see the working and change it.`}><Chain links={m.chain} id={id} /></Section>}
+      {!!c.thesis?.length && <Section id="thesis" title={auto ? 'What the filings say' : 'Why we say so'} note={auto ? (last ? `Worked out from the filings up to FY${last % 100}.` : undefined) : mine ? 'Written for our own figures. It does not follow your changes.' : undefined}><Thesis headline={auto && mine ? undefined : c.headline} points={c.thesis} /></Section>}
+      {m.needs.length > 0 && <Section id="needs" title="What the price needs" note={`The model run backwards. Change one assumption until ${whose(mine, auto)} value equals the price, and this is where it lands.`}><Needs items={m.needs} /></Section>}
+      {!auto && <Section id="risks" title="What could prove us wrong">
         <div className="two"><div><h3>The shares could be worth more</h3><ul className="risks">{c.risks_upside?.map((x) => <li key={x}>{x}</li>)}</ul></div>
           <div><h3>They could be worth less</h3><ul className="risks">{c.risks_downside?.map((x) => <li key={x}>{x}</li>)}</ul></div></div>
         {!!c.monitorables?.length && <div><h3>What to watch</h3><ul className="risks">{c.monitorables.map((x) => <li key={x}>{x}</li>)}</ul></div>}
-      </Section>
-      {!!pub.market.prices?.length && <Section id="price" title="The market so far" note="Daily closes from Yahoo Finance, both starting at 100."><PriceLine prices={pub.market.prices} name={name} /></Section>}
+      </Section>}
+      {!!pub.market.prices?.length && <Section id="price" title="The market so far" note={pub.market.source ?? 'Daily closes from Yahoo Finance, both starting at 100.'}><PriceLine prices={pub.market.prices} name={auto ? pub.ticker : name} /></Section>}
     </>
   )
+}
+
+/** The band across the top when there is no value to draw: the price, and the reason in plain words. */
+function NoValue({ price, reason, date }: { price: number | null; reason?: string | null; date?: string | null }) {
+  return <div className="no-value">{price != null && <p><strong className="num">{fmt.price(price)}</strong><span>Price{date ? ` on ${fmt.date(date)}` : ''}</span></p>}<p>{reason}</p></div>
 }
 
 export function CompanyPage({ id, tab, co, top, localAi }: { id: string; tab: Tab; co: CompanyListItem; top: ReactNode; localAi: boolean }) {
@@ -259,12 +275,14 @@ export function CompanyPage({ id, tab, co, top, localAi }: { id: string; tab: Ta
   const name = co.short_name ?? co.name ?? '', m: Model | null = run ?? pub, r = m?.result
   const mine = !!run
   const levers = useMemo(() => (pub?.levers ?? []).map((l) => ({ ...l, value: (l.target === 'lever' ? kase.levers[l.key] : kase.inputs[l.key]) ?? l.model })), [pub, kase])
-  const coc = pub && m ? m.coc[m.coc.length - 1].v - (run ? run.levers.find((l) => l.show === 'wacc')?.value ?? 0 : 0) : 0
+  const coc = pub && m?.coc.length ? m.coc[m.coc.length - 1].v - (run ? run.levers.find((l) => l.show === 'wacc')?.value ?? 0 : 0) : 0
   const mk = pub?.market.meta
-  const value = r?.value ?? co.value!, rating = r?.rating ?? co.rating!, upside = r?.upside ?? co.upside!, price = r?.price ?? co.price!
-  const live = useTween(value)
+  const auto = !!(pub?.auto ?? co.auto), value = r ? r.value : co.value ?? null, rating = r ? r.rating : co.rating ?? null, price = r ? r.price : co.price ?? null
+  const upside = value != null && price ? value / price - 1 : null
+  const live = useTween(value ?? 0), drawn = value != null && price != null
+  const tabs = TABS.filter(([k]) => m?.engine !== 'none' || k === 'overview' || (k === 'filings' && !!pub?.reported.length) || (k === 'checks' && m.checks.length > 0))
   const full = tab === 'overview' || tab === 'cases'
-  const at = TABS.findIndex(([k]) => k === tab), next = TABS[at + 1]
+  const next = tabs[tabs.findIndex(([k]) => k === tab) + 1]
   // What was typed shows at once; everything that follows from it arrives with the next run.
   const typed: Model | null = m && kase !== of ? { ...m, inputs: m.inputs.map((x) => ({ ...x, val: kase.inputs[x.key] ?? x.model })),
     drivers: m.drivers.map((g) => ({ ...g, rows: g.rows.map((d) => (d.locked ? d : { ...d, vals: d.vals.map((_, i) => (kase.drivers[d.key] ?? d.model)[i] + moved(d, i)) })) })) } : m
@@ -274,26 +292,27 @@ export function CompanyPage({ id, tab, co, top, localAi }: { id: string; tab: Ta
       <div className={`cover${full ? '' : ' compact'}`}><div className="wrap">
         {top}
         <div className="title">
-          <div><h1>{name}</h1>{tab === 'overview' && <p className="sub">{co.subtitle}</p>}</div>
-          {full ? <Verdict rating={rating} upside={upside} mine={mine} /> : <p className="gist"><span className="num">{fmt.inr(value)}</span> {mine ? 'your value' : 'our value'}, against <span className="num">{fmt.price(price)}</span></p>}
+          <div><h1>{name}</h1>{tab === 'overview' && <p className="sub">{co.subtitle ?? (auto ? `${co.ticker}${co.sector ? `, ${co.sector}` : ''}` : '')}</p>}</div>
+          {full ? drawn && <Verdict rating={rating} upside={upside!} mine={mine} auto={auto} /> : drawn ? <p className="gist"><span className="num">{fmt.inr(value)}</span> {mine ? 'your value' : auto ? 'by rule' : 'our value'}, against <span className="num">{fmt.price(price)}</span></p> : price != null && <p className="gist"><span className="num">{fmt.price(price)}</span> price</p>}
         </div>
-        {full ? <ValueRule price={price} value={value} model={co.value!} low={r?.low ?? co.low!} high={r?.high ?? co.high!} rangeLabel={`${r?.range_label ?? co.range_label} ${fmt.inr(r?.low ?? co.low)} to ${fmt.inr(r?.high ?? co.high)}`} wkLow={mk?.fifty_two_week_low} wkHigh={mk?.fifty_two_week_high} />
+        {!drawn ? full && (m || co.price == null ? <NoValue price={price} reason={m?.reason ?? pub?.reason} date={co.price_date} /> : <div style={{ height: 180 }} />)
+          : full ? <ValueRule price={price} value={value} model={pub?.result.value ?? co.value ?? value} auto={auto} low={r?.low ?? co.low} high={r?.high ?? co.high} rangeLabel={r?.low != null || co.low != null ? `${r?.range_label ?? co.range_label} ${fmt.inr(r?.low ?? co.low)} to ${fmt.inr(r?.high ?? co.high)}` : ''} wkLow={mk?.fifty_two_week_low} wkHigh={mk?.fifty_two_week_high} />
           : <CoverageRule price={price} value={value} name={name} ink="var(--cover-ink)" slim max={Math.max(1, value / price)} />}
-        {tab === 'overview' ? <Docs files={pub?.files ?? {}} asof={`${co.sector}, NSE: ${co.ticker}${co.price_date ? `. Price on ${fmt.date(co.price_date)}` : ''}`} /> : <div className="pad" />}
+        {tab === 'overview' ? <Docs files={pub?.files ?? {}} auto={auto} asof={auto ? (co.price_date && drawn ? `Price on ${fmt.date(co.price_date)}` : '') : `${co.sector}, NSE: ${co.ticker}${co.price_date ? `. Price on ${fmt.date(co.price_date)}` : ''}`} /> : <div className="pad" />}
       </div></div>
       <div className="tabs"><div className="wrap">
-        <nav className="links" ref={links} aria-label={`${name} models`}>{TABS.map(([k, lab]) => <a key={k} href={`#/company/${id}${k === 'overview' ? '' : `/${k}`}`} aria-current={k === tab ? 'page' : undefined}>{lab}</a>)}</nav>
+        <nav className="links" ref={links} aria-label={`${name} models`}>{tabs.map(([k, lab]) => <a key={k} href={`#/company/${id}${k === 'overview' ? '' : `/${k}`}`} aria-current={k === tab ? 'page' : undefined}>{lab}</a>)}</nav>
         <div className="live">
-          <span><span className="num">{fmt.inr(live)}</span> <em className={`rate-${rating}`}>{fmt.rating(rating)}</em></span>
+          {m?.engine !== 'none' && (m || co.value != null) && <span><span className="num">{value == null ? 'No value' : fmt.inr(live)}</span>{rating && <> <em className={`rate-${rating}`}>{fmt.rating(rating)}</em></>}</span>}
           {n > 0 && <button onClick={reset}>Undo {n === 1 ? 'your change' : `your ${n} changes`}</button>}
         </div>
-        <span className="sr" aria-live="polite">{run && !busy ? `Your value is ${fmt.inr(run.result.value)}, ${fmt.rating(run.result.rating)}` : ''}</span>
+        <span className="sr" aria-live="polite">{run && !busy ? run.result.value == null ? 'With your figures there is no value' : `Your value is ${fmt.inr(run.result.value)}${run.result.rating ? `, ${fmt.rating(run.result.rating)}` : ''}` : ''}</span>
       </div>
       {err && <div className="wrap"><p className="error" role="alert">{err}. The figures below are from before that change. <button onClick={() => { setErr(null); setKase(of) }}>Take it back</button></p></div>}</div>
       <main className={`wrap${busy ? ' busy' : ''}`}>
         {fatal && <p className="error" role="alert">{name} did not load: {fatal}</p>}
         {!p && !fatal && <div style={{ height: '80vh' }} aria-busy="true" />}
-        {p && (tab === 'overview' ? <Overview {...p} id={id} /> : tab === 'filings' ? <Filings {...p} /> : tab === 'analysis' ? <Analysis {...p} localAi={localAi} /> : tab === 'forecast' ? <Forecast {...p} />
+        {p && (tab === 'overview' ? <Overview {...p} id={id} /> : tab === 'filings' ? (pub?.reported.length ? <Filings {...p} /> : null) : tab === 'analysis' ? <Analysis {...p} localAi={localAi} /> : tab === 'forecast' ? <Forecast {...p} />
           : tab === 'statements' ? <Statements {...p} /> : tab === 'valuation' ? <Valuation {...p} /> : tab === 'cases' ? <Cases {...p} levers={levers} coc={coc} setLever={setLever} reset={reset} /> : tab === 'peers' ? <Peers {...p} /> : <ChecksTab {...p} />)}
         {p && next && <a className="onward" href={`#/company/${id}/${next[0]}`}><span>Next</span><strong className="num">{tab === 'overview' ? 'Start with what the company reported' : next[1]}</strong></a>}
       </main>

@@ -7,7 +7,7 @@
   "functions": {
     "api/app.py": {
       "maxDuration": 30,
-      "excludeFiles": "{tests/**,docs/**,examples/**,out/**,web/src/**,web/public/**,web/scripts/**,web/node_modules/**,data/*/sources/**}"
+      "excludeFiles": "{tests/**,tools/**,docs/**,examples/**,out/**,web/src/**,web/public/**,web/scripts/**,web/node_modules/**,data/*/sources/**}"
     }
   },
   "headers": [

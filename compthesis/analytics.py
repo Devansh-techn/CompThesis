@@ -121,13 +121,14 @@ def multiples(fin: Financials, res: DCFResult) -> Dict[str, float]:
     H = fin.n_hist
     mev = market_ev(res)
     dcf_ev = res.enterprise_value
+    over = lambda x, y: x / y if y else None
     out = {
         "market_ev": mev,
-        "ev_ebitda_trailing": mev / fin["ebitda"][H - 1],
-        "ev_ebitda_forward": mev / fin["ebitda"][H],
-        "pe_trailing": res.price * res.shares / fin["net_income_owners"][H - 1],
-        "pe_forward": res.price * res.shares / fin["net_income_owners"][H],
-        "dcf_ev_ebitda_trailing": dcf_ev / fin["ebitda"][H - 1],
-        "dcf_ev_ebitda_forward": dcf_ev / fin["ebitda"][H],
+        "ev_ebitda_trailing": over(mev, fin["ebitda"][H - 1]),
+        "ev_ebitda_forward": over(mev, fin["ebitda"][H]),
+        "pe_trailing": over(res.price * res.shares, fin["net_income_owners"][H - 1]),
+        "pe_forward": over(res.price * res.shares, fin["net_income_owners"][H]),
+        "dcf_ev_ebitda_trailing": over(dcf_ev, fin["ebitda"][H - 1]),
+        "dcf_ev_ebitda_forward": over(dcf_ev, fin["ebitda"][H]),
     }
     return out

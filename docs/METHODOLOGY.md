@@ -1,4 +1,4 @@
-# CompThesis methodology (v0.4)
+# CompThesis methodology
 
 Units: INR crore; per-share values in INR; shares in crore.
 
@@ -145,3 +145,41 @@ Residual income on standalone book value, `compthesis/bank.py`:
 * **Cross-checks:** price-implied long-run ROE (bisection), Ke × ROE sensitivity, P/B at price vs justified P/B.
 * **Data rules:** statements must add up (balance sheet to its total, P&L to net profit); one-off gains, floating
   provisions and subsidiary dividends are excluded from the core ratios that drive the forecast.
+
+## Every company, by rule (v0.17)
+
+**What comes in.** Yearly results filed with the NSE since April 2021 (five years where they exist, consolidated where the group files them),
+the latest half-year, daily closing prices for two years, the share count, and corporate actions. Filings before FY2023 have no balance sheet in this form, so
+they serve only to measure growth. A year typed in the wrong unit (a power of ten away from the years around it, or from the share capital the exchange itself lists) is put right.
+Nothing else is altered and nothing missing is estimated. A model needs two full years with balance sheets.
+
+**Standard lines.** Materials, goods for resale, change in stock and other expenses are one cost line, staff the other. Totals less their parts give the lines that are
+left over. Leases sit inside "other long-term financial liabilities" in this form, so all of that line counts as debt. Purchases typed on the
+investment-property line count as capital spending only when the balance sheet has such property, because many companies put mutual funds there.
+For Asian Paints and Pidilite the result equals the figures copied by hand from their annual reports, FY23 to FY26, on every line that does not need the notes
+(`tests/test_universe.py`).
+
+**Rules for companies valued on cash flow.** Each one is written beside the assumption on the page with the figures it used.
+
+| Assumption | Rule |
+|---|---|
+| Sales growth | Halfway between growth over all years on file and last year's, 0% to 20%, moving halfway to 8% by year five |
+| Limit on it | Never above what the company's own profit can fund: profit after tax on ₹1 of sales ÷ (plant and working capital that ₹1 needs − that profit), and never held below 3% |
+| Costs | From last year's share of sales to the three-year average, over five years |
+| Tax | From the average paid (15% to 35%) to 25.17% |
+| Capital spending | At least what wears out, and what keeps working plant at its three-year average share of sales |
+| Working capital | From last year's days to the three-year average, over five years |
+| Debt | Held where it is; interest at the average rate, 5% to 14% |
+| Beta | Two years of weekly returns against the Nifty 50, adjusted for splits and bonuses, 0.67 × beta + 0.33, 0.6 to 1.8; 1.0 with under a year of prices |
+| Cost of capital | Riskless 5.42%, equity premium 7.08%, debt at 7% to 12%, market weights |
+| Growth for ever | The lowest of 5%, the cost of capital less 4.5 points and year-five growth; at least 2% |
+| Return on new money | Halfway between the after-tax return on capital in use and the cost of capital, at most 20%, at least 0.5 points above cost. The ten fade years start from what year five implies, but at most the return on capital in use now and at least the cost of capital: a company can stop investing |
+| Minority holders | Their share of profit, applied to the value |
+
+**Lenders and insurers.** Value = net worth + the worth today of each future year's profit above cost of equity × opening net worth, over five years, a ten-year fade and a steady state
+(ROE − g) ÷ (Ke − g). The return starts at its average over up to three years (0% to 35%), moves a quarter of the way to the cost of equity in five years and half the way after fifteen.
+Dividends follow the last twelve months, raised where net worth would otherwise grow by more than 20% a year. The result equals discounted dividends to nine digits. Life insurers get no value: theirs lies in embedded value, which these filings do not carry.
+
+**What it is not.** The rules do not read. They give the company in the middle of the list well under its market price, so the page always shows
+where a company stands among the others, not only against its own price. There is no Buy or Sell on any of them, in the page or in the workbook.
+

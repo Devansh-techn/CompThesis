@@ -60,7 +60,7 @@ export function Table({ t, head = '₹ crore', caption }: { t: Grid2; head?: str
       <caption className="sr">{caption ?? t.title}</caption>
       <thead><tr><th scope="col">{head}</th>{t.cols.map((c, i) => <th scope="col" key={c + i} className={fc(i)}>{c}{fc(i) && <span className="sr"> forecast</span>}</th>)}{feeds && <th scope="col" className="t feeds">Goes into</th>}</tr></thead>
       <tbody>{t.rows.map((r, k) => (
-        <tr key={r.label + k} className={r.s ?? ''}><th scope="row">{r.label}{r.note && <small>{r.note}</small>}</th>
+        <tr key={r.label + k} className={r.s ?? ''}><th scope="row">{r.id ? <a href={`#/company/${r.id}`}>{r.label}</a> : r.label}{r.note && <small>{r.note}</small>}</th>
           {r.vals.map((v, i) => <td key={i} className={fc(i)}>{fmt.by(t.fs?.[i] ?? r.f, v)}</td>)}{feeds && <td className="t feeds">{r.feeds ?? ''}</td>}</tr>))}
       </tbody>
     </table></div>
@@ -71,7 +71,7 @@ export function Lines({ rows }: { rows: Line[] }) {
   return <dl className="pairs">{rows.map((x) => <Fragment key={x.label}><dt className={x.total ? 'total' : ''}>{x.label}{x.note && <small>{x.note}</small>}</dt><dd className={x.total ? 'total' : ''}>{fmt.by(x.f, x.v)}</dd></Fragment>)}</dl>
 }
 
-/* ---------------------------------------------------------------- editable figures: blue means yours to change, as in the workbook */
+/* ---------------------------------------------------------------- editable figures: underlined means yours to change, filled means you did */
 const pct = (f: string) => f[0] === 'p'
 const digits = (f: string) => (pct(f) ? Math.max(Number(f[1]), 1) : Number(f[1]))
 const show = (f: string, v: number) => (pct(f) ? (v * 100).toFixed(digits(f)) : v.toFixed(digits(f)).replace(/\.00$/, ''))
@@ -91,7 +91,7 @@ export function Cell({ label, f, val, model, step, onSet }: { label: string; f: 
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setText(null); onSet(Number((val + (e.key === 'ArrowUp' ? step : -step)).toFixed(6))) }
   }
   return (
-    <span className={`cell${changed ? ' changed' : ''}`} title={changed ? `Ours: ${fmt.by(f, model)}` : undefined}>
+    <span className={`cell${changed ? ' changed' : ''}`} title={changed ? `Before: ${fmt.by(f, model)}` : undefined}>
       <input inputMode="decimal" aria-label={label} value={text ?? show(f, val)} onFocus={(e) => { setText(show(f, val)); const el = e.currentTarget; requestAnimationFrame(() => el.select()) }}
         onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={key} />{pct(f) && <i aria-hidden="true">%</i>}
     </span>
@@ -129,7 +129,7 @@ export function Inputs({ rows, onSet }: { rows: Input[]; onSet: (key: string, v:
 }
 
 /* ---------------------------------------------------------------- sliders */
-/** The faint tick marks our own figure; the line between tick and handle is what the reader has changed. */
+/** The faint tick marks the model's own figure; the line between tick and handle is what the reader has changed. */
 export function Slider({ l, text, onChange }: { l: Lever; text: string; onChange: (v: number) => void }) {
   const at = (v: number) => Math.min(1, Math.max(0, (v - l.min) / (l.max - l.min)))
   const css = (p: number) => `calc(6px + ${p} * (100% - 12px))`
@@ -148,22 +148,22 @@ export function Slider({ l, text, onChange }: { l: Lever; text: string; onChange
 }
 
 /* ---------------------------------------------------------------- pieces */
-export function Docs({ files, asof }: { files: Record<string, string | null>; asof?: string }) {
+export function Docs({ files, asof, auto }: { files: Record<string, string | null>; asof?: string; auto?: boolean }) {
   const acc = useAccount(), shut = acc.enabled && !!acc.person?.guest
   return (
     <div className="docs">
-      {[['report', 'Research report'], ['onepager', 'One-page summary'], ['model', 'Excel model']].map(([k, lab]) => shut ? <a key={k} href="#/sign-up"><Download />{lab}</a> : <a key={k} href={files[k] ?? undefined} download><Download />{lab}</a>)}
-      {shut && <span>Files come with a free account</span>}
+      {[['report', 'Research report'], ['onepager', 'One-page summary'], ['model', 'Excel model']].filter(([k]) => !auto || files[k]).map(([k, lab]) => shut ? <a key={k} href="#/sign-up"><Download />{lab}</a> : <a key={k} href={files[k] ?? undefined} download><Download />{lab}</a>)}
+      {shut && (!auto || files.model) && <span>Files come with a free account</span>}
       {asof && <span className="asof">{asof}</span>}
     </div>
   )
 }
 
-export function Verdict({ rating, upside, mine }: { rating: string; upside: number; mine: boolean }) {
+export function Verdict({ rating, upside, mine, auto }: { rating: string | null; upside: number; mine: boolean; auto?: boolean }) {
   return (
     <div className="verdict">
-      <strong className={`num rate-${rating}`}>{fmt.rating(rating)}</strong>
-      <span>{mine ? 'Your' : 'Our'} value is {fmt.pct(Math.abs(upside))} {upside < 0 ? 'below' : 'above'} the price</span>
+      <strong className={`num rate-${rating}`}>{rating ? fmt.rating(rating) : 'Not rated'}</strong>
+      <span>{mine ? 'Your' : auto ? 'The rules’' : 'Our'} value is {fmt.pct(Math.abs(upside))} {upside < 0 ? 'below' : 'above'} the price</span>
     </div>
   )
 }
@@ -172,10 +172,10 @@ export function Verdict({ rating, upside, mine }: { rating: string; upside: numb
 export function Chain({ links, id }: { links: Link[]; id: string }) {
   return (
     <ol className="chain">{links.map((x, i) => (
-      <li key={x.name}><a href={x.sheet ? `#/company/${id}/${x.tab}` : undefined}>
+      <li key={x.name}><a href={x.sheet != null ? `#/company/${id}/${x.tab}` : undefined}>
         <span className="n num" aria-hidden="true">{i + 1}</span>
         <span className="what"><strong>{x.name}</strong><span>{x.q}</span></span>
-        <span className={`out${x.sheet ? '' : ' none'}`}>{x.out}</span>
+        <span className={`out${x.sheet != null ? '' : ' none'}`}>{x.out}</span>
       </a></li>))}
     </ol>
   )
@@ -222,7 +222,7 @@ export function Heat({ h, price }: { h: HeatT; price: number }) {
         <tbody>{h.grid.map((row, ri) => (
           <tr key={ri}><th scope="row">{fmt.by(h.rf, h.rows[ri])}</th>{row.map((v, ci) => {
             const up = v == null ? 0 : v / price - 1
-            return <td key={ci} className={ri === 2 && ci === 2 ? 'base' : ''} style={{ background: `rgba(var(${up < 0 ? '--heat-neg' : '--heat-pos'}), ${(Math.min(Math.abs(up), 1) * 0.28).toFixed(3)})` }}>{v == null ? 'n/a' : fmt.num(v)}</td>
+            return <td key={ci} className={ri === 2 && ci === 2 ? 'base' : ''} style={{ background: `rgba(var(${up < 0 ? '--heat-neg' : '--heat-pos'}), ${(Math.min(Math.abs(up), 1) * 0.28).toFixed(3)})` }}>{v == null ? 'n/a' : fmt.num(v, price < 100 ? 1 : 0)}</td>
           })}</tr>))}
         </tbody>
       </table></div>

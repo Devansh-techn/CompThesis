@@ -1,10 +1,7 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { explain, useAccount } from './account'
-import { fmt, type Landing } from './api'
 import { Brand } from './brand'
-import { useGuess } from './guess'
-import { Hatch } from './rule'
-import { useWidth } from './ui'
+import { Saying } from './Words'
 
 export type Mode = 'sign-in' | 'sign-up' | 'forgot' | 'reset'
 
@@ -22,31 +19,10 @@ function Field({ label, type = 'text', value, onChange, error, hint, auto }: { l
   )
 }
 
-/** The side panel keeps the reader's own guess in view, so the page still belongs to what they were doing. */
-function Side({ land }: { land: Landing | null }) {
-  const [ref, W] = useWidth<HTMLDivElement>()
-  const [guess] = useGuess()
-  const id = useId()
-  const s = land?.story
-  const max = s ? Math.max(s.price, guess ?? 0) * 1.02 : 1, x = (v: number) => (v / max) * W
-  return (
-    <div className="side-art" ref={ref}>
-      {s && W > 0 && <>
-        <p>{guess != null ? <>You said <span className="num yours">{fmt.inr(guess)}</span> for a share of {s.name}. The market says <span className="num">{fmt.price(s.price)}</span>.</> : <>A share of {s.name} costs <span className="num">{fmt.price(s.price)}</span>. The working behind ours is inside.</>}</p>
-        <svg width={W} height="72" role="img" aria-label={guess != null ? `Your guess ${fmt.inr(guess)} against the price ${fmt.price(s.price)}` : `Price ${fmt.price(s.price)}`}>
-          <defs><Hatch id={id} color="var(--cover-ink)" gap={7} weight={0.6} /></defs>
-          <rect x="0.5" y="8.5" width={x(s.price) - 1} height="55" fill={`url(#${id})`} stroke="var(--cover-ink)" className="draw" />
-          {guess != null && <path d={`M${x(guess)} 0V72`} stroke="var(--yours)" strokeWidth="4" />}
-        </svg>
-      </>}
-    </div>
-  )
-}
-
 const okEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim())
 const badPassword = (p: string) => (p.length < 8 || !/[a-z]/i.test(p) || !/\d/.test(p) ? 'Use at least 8 characters, with a letter and a number.' : undefined)
 
-export function AccountPage({ mode, land, next }: { mode: Mode; land: Landing | null; next: string }) {
+export function AccountPage({ mode, next }: { mode: Mode; next: string }) {
   const acc = useAccount()
   const [f, setF] = useState({ name: '', email: '', password: '' })
   const [errs, setErrs] = useState<Record<string, string | undefined>>({})
@@ -75,7 +51,7 @@ export function AccountPage({ mode, land, next }: { mode: Mode; land: Landing | 
   }
   const shell = (title: string, body: ReactNode, foot?: ReactNode) => (
     <div className="account">
-      <div className="cover"><Brand /><Side land={land} /></div>
+      <div className="cover"><Brand /><Saying as="p" /></div>
       <main><div className="form"><h1>{title}</h1>{body}{foot && <p className="foot">{foot}</p>}</div></main>
     </div>
   )

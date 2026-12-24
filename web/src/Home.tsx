@@ -1,56 +1,78 @@
-import { useState, type ReactNode } from 'react'
-import { fmt, type CompanyListItem } from './api'
+import { useMemo, useState, type ReactNode } from 'react'
+import { fmt, type CompanyListItem, type Row1 } from './api'
+import { Finder, useUniverse } from './Finder'
 import { covMax, CoverageRule, Key } from './rule'
-import { Chain, Section } from './ui'
+import { Section } from './ui'
+
+type Sort = 'mcap' | 'name' | 'low' | 'high' | 'need'
+const SORTS: [Sort, string][] = [['mcap', 'Largest first'], ['name', 'By name'], ['high', 'Highest value for the price, largest 750'], ['low', 'Lowest value for the price, largest 750'], ['need', 'Least growth needed, largest 750']]
+const ratio = (r: Row1) => (r.value && r.price ? r.value / r.price : null)
+const by: Record<Sort, (a: Row1, b: Row1) => number> = {
+  mcap: (a, b) => (b.mcap ?? 0) - (a.mcap ?? 0), name: (a, b) => a.name.localeCompare(b.name),
+  high: (a, b) => (ratio(b) ?? -1) - (ratio(a) ?? -1), low: (a, b) => (ratio(a) ?? 1e9) - (ratio(b) ?? 1e9), need: (a, b) => (a.need ?? 1e9) - (b.need ?? 1e9),
+}
+
+function Everyone({ full }: { full: string[] }) {
+  const [u, err] = useUniverse()
+  // Ranked by value, the smallest companies crowd the top with the least reliable figures, so those orders keep to the 750 the NSE classifies.
+  const [ind, setInd] = useState(''), [sort, setSort] = useState<Sort>('mcap'), [n, setN] = useState(30)
+  const inds = useMemo(() => [...new Set((u?.rows ?? []).map((r) => r.ind).filter(Boolean) as string[])].sort(), [u])
+  const rows = useMemo(() => (u?.rows ?? []).filter((r) => (ind ? r.ind === ind : sort === 'mcap' || sort === 'name' || !!r.ind)).sort(by[sort]), [u, ind, sort])
+  const pick = <T extends string>(set: (v: T) => void) => (e: { target: { value: string } }) => { set(e.target.value as T); setN(30) }
+  return (
+    <Section id="all" title="Every company on the main board" note={u ? <>{fmt.num(u.rows.filter((r) => r.value).length)} of {fmt.num(u.rows.length)} have a value today. The rest say why not on their own page.</> : undefined}
+      aside={<div className="sift">
+        <label>Industry<select value={ind} onChange={pick(setInd)}><option value="">All, with the unclassified</option>{inds.map((x) => <option key={x}>{x}</option>)}</select></label>
+        <label>Order<select value={sort} onChange={pick<Sort>(setSort)}>{SORTS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+      </div>}>
+      {err ? <p className="error" role="alert">The list did not load ({err}). Reload the page.</p> : !u ? <div style={{ height: 1200 }} aria-busy="true" /> : <>
+        {u.middle != null && <p className="body">One set of rules, run on what each company filed. Nobody has reviewed these models, so they carry no rating. The rules are strict: for the company in the middle they find {fmt.pct(u.middle, 0)} of its price. A company far from that is worth a closer look, not a purchase.</p>}
+        <div className="scroll" tabIndex={0} role="group" aria-label="Table, scrolls sideways"><table className="all">
+          <caption className="sr">Companies on the NSE main board</caption>
+          <thead><tr><th scope="col">Company</th><th scope="col" className="t">Industry</th><th scope="col">Market value, ₹ crore</th><th scope="col">Price</th><th scope="col">Value by rule</th><th scope="col">Value ÷ price</th><th scope="col">Growth the price needs</th></tr></thead>
+          <tbody>{rows.slice(0, n).map((r) => <tr key={r.id}>
+            <th scope="row"><a href={`#/company/${r.id}`}>{r.name}</a><small>{r.sym}{full.includes(r.id) ? ', researched by hand' : ''}</small></th>
+            <td className="t">{r.ind ?? ''}</td><td>{fmt.num(r.mcap)}</td><td>{fmt.price(r.price)}</td><td>{r.value == null ? <span className="none">none</span> : fmt.by(r.value < 100 ? 'r2' : 'r0', r.value)}</td><td>{fmt.pct(ratio(r), 0)}</td><td>{r.need == null ? '–' : `${fmt.pct(r.need, 0)} a year`}</td></tr>)}</tbody>
+        </table></div>
+        {rows.length > n && <p><button className="btn" onClick={() => setN(n + 100)}>Show {Math.min(100, rows.length - n)} more of {fmt.num(rows.length - n)}</button></p>}
+        {u.date && <p className="note">NSE closing prices on {fmt.date(u.date)}, stored and not live. Industries are the NSE’s own, which it gives for its 750 largest companies. Growth needed is yearly, for ten years, with margins as they are.</p>}
+      </>}
+    </Section>
+  )
+}
 
 export function Home({ top, list }: { top: ReactNode; list: CompanyListItem[] | null }) {
-  const ok = (list ?? []).filter((c) => !c.error)
-  const dates = [...new Set(ok.map((c) => c.price_date).filter(Boolean) as string[])]
-  const [pick, setPick] = useState<string | null>(null)
-  const max = covMax(ok)
-  const co = ok.find((c) => c.id === pick) ?? ok[0]
+  const ok = (list ?? []).filter((c) => !c.error), max = covMax(ok)
   return (
     <>
-      <div className="cover desk"><div className="wrap">
+      <div className="cover find"><div className="wrap">
         {top}
-        <div className="cov-head">
-          <h1>Our value as a share of today’s price</h1>
-          <Key items={[['solid', 'What our model supports'], ['hatch', 'What the price asks beyond it'], ['line', 'Low to high case']]} />
-        </div>
-        <div className="cov">
-          <div className="cov-axis" aria-hidden="true">{[0, 0.25, 0.5, 0.75, 1].map((t) => <span key={t} style={{ left: `${(t / max) * 100}%` }}>{t === 1 ? 'Price, 100%' : fmt.pct(t, 0)}</span>)}</div>
-          {!list && <div style={{ gridColumn: '1 / -1', height: 388 }} aria-busy="true" />}
-          {list?.map((c) => c.error ? <p key={c.id} className="error" style={{ gridColumn: '1 / -1' }}>{c.id} did not load: {c.error}</p> : (
-            <a key={c.id} className="cov-row" href={`#/company/${c.id}`}>
-              <span><span className="cov-name">{c.short_name ?? c.name}</span><span className="cov-sub">{c.sector}. {c.method}</span></span>
-              <CoverageRule price={c.price!} value={c.value!} low={c.low} high={c.high} name={c.short_name ?? c.name ?? ''} max={max} tall />
-              <span className="cov-fig">
-                <span className="num">{fmt.inr(c.value)}</span><span className={`num rate rate-${c.rating}`}>{fmt.rating(c.rating ?? '')}</span>
-                <span>of {fmt.price(c.price)}</span><span>{fmt.pct(c.upside)}</span>
-              </span>
-            </a>))}
-        </div>
-        <p className="note">
-          {dates.length === 1 && `NSE closing prices on ${fmt.date(dates[0])}, stored and not live. `}Buy means our value is at least 15% above the price, Sell at least 10% below, Hold in between. The low and high cases are the bear and bull scenarios; for banks, a cost of equity one point higher and lower.
-        </p>
+        <h1>Which company?</h1>
+        <Finder big />
+        <p>Any company on the NSE’s main board. Its filings, the model built from them, and every figure in it yours to change.</p>
       </div></div>
       <main className="wrap">
-        <Section id="chain" title="One chain of models" note={<>Each asks one question and passes its answer on. These are the live answers for the company you pick. <a href="#/models">What each model does</a></>}
-          aside={<div className="pick" role="group" aria-label="Show answers for">{ok.map((c) => <button key={c.id} aria-pressed={c.id === co?.id} onClick={() => setPick(c.id)}>{c.short_name ?? c.name}</button>)}</div>}>
-          {co ? <>
-            <Chain links={co.chain ?? []} id={co.id} />
-            <a className="sum" href={`#/company/${co.id}`}>
-              <span><strong className="num">{fmt.inr(co.value)}</strong> against a price of {fmt.price(co.price)}</span><span className={`num rate-${co.rating}`}>{fmt.rating(co.rating ?? '')}</span>
-              <CoverageRule price={co.price!} value={co.value!} name={co.short_name ?? co.name ?? ''} max={Math.max(1, co.value! / co.price!)} />
-            </a>
-          </> : <div style={{ height: 860 }} aria-busy={!list} />}
+        <Section id="hand" title="Researched by hand" note="Annual reports read, sales built up business by business, rivals compared, and a report written." aside={<Key items={[['solid', 'Our value'], ['hatch', 'What the price asks beyond it'], ['line', 'Low to high case']]} />}>
+          <div className="cov">
+            {!list && <div style={{ gridColumn: '1 / -1', height: 388 }} aria-busy="true" />}
+            {list?.map((c) => c.error ? <p key={c.id} className="error" style={{ gridColumn: '1 / -1' }}>{c.id} did not load: {c.error}</p> : (
+              <a key={c.id} className="cov-row" href={`#/company/${c.id}`}>
+                <span><span className="cov-name">{c.short_name ?? c.name}</span><span className="cov-sub">{c.sector}</span></span>
+                <CoverageRule price={c.price!} value={c.value!} low={c.low!} high={c.high!} name={c.short_name ?? c.name ?? ''} max={max} tall />
+                <span className="cov-fig">
+                  <span className="num">{fmt.inr(c.value)}</span><span className={`num rate rate-${c.rating}`}>{fmt.rating(c.rating)}</span>
+                  <span>of {fmt.price(c.price)}</span><span>{fmt.pct(c.upside)}</span>
+                </span>
+              </a>))}
+          </div>
         </Section>
+        <Everyone full={ok.map((c) => c.id)} />
         <Section id="from" title="Where the numbers come from">
           <dl className="origins">
-            <div><dt>Past financials</dt><dd>Company annual reports. The latest quarter comes from company presentations or press coverage, as cited in each report</dd></div>
-            <div><dt>Share prices</dt><dd>Yahoo Finance, NSE closes</dd></div>
-            <div><dt>Peers and shareholding</dt><dd>Company filings where available, otherwise data sites named in each report’s sources</dd></div>
-            <div><dt>Forecasts and values</dt><dd>Our own estimates. They move with the assumptions, which is why the assumptions are yours to change</dd></div>
+            <div><dt>Results</dt><dd>What each company filed with the NSE, line by line, in the exchange’s own form. For the three researched by hand, their annual reports</dd></div>
+            <div><dt>Prices, shares, dividends</dt><dd>The NSE’s daily files. For the three researched by hand, Yahoo Finance</dd></div>
+            <div><dt>Values</dt><dd>Worked out here. They move with the assumptions, which is why the assumptions are yours to change</dd></div>
+            <div><dt>Not covered</dt><dd>Companies listed only on the BSE, and the NSE’s board for small companies</dd></div>
           </dl>
         </Section>
       </main>

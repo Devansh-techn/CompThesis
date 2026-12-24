@@ -76,6 +76,19 @@ def _grp(x: float) -> str:
     return ("−" if x < 0 else "") + s
 
 
+def _inr(x: float) -> str:
+    """Rupees a share: whole ones from ₹100 up, with paise below that."""
+    return "₹" + _grp(x) if abs(x) >= 100 or x == 0 else f"₹{x:.2f}".replace("₹-", "−₹")
+
+
+def _cycle(days: Optional[float]) -> str:
+    if days is None:
+        return "no stock or dues to time"
+    if abs(days) > 730:
+        return "with no ordinary cycle of stock and dues"
+    return f"cash back in {days:.0f} days" if days >= 0 else f"paid {-days:.0f} days before its own bills fall due"
+
+
 def _pct(x, d=1):
     return f"{x * 100:.{d}f}%".replace("-", "−")
 
@@ -242,7 +255,8 @@ def _apply_fcff(p, case: Case):
         elif key in vals and not (key == "revenue_growth" and seg):
             f = N_FMT.get(key, "p1")
             lo, hi = (0, 730) if f == "d0" else (-1e6, 1e6) if key == "net_borrowing" else (-0.5, 1.0) if key == "revenue_growth" else (0.0, 1.5)
-            vals[key] = _five(DRIVER_LABEL.get(key, key), v, n, lo, hi, f)
+            own = p.drivers[key]                     # a builder's stock can last five years: the model's own figure is always allowed
+            vals[key] = _five(DRIVER_LABEL.get(key, key), v, n, min(lo, 2 * min(own)), max(hi, 2 * max(own)), f)
         else:
             raise CaseError(f"Unknown assumption {key}")
     if seg:
@@ -373,10 +387,10 @@ def fcff_workspace(base: str, case: Optional[Case] = None, static: bool = True, 
 
     # cases
     i_w, i_g, i_c = an.implied_wacc(fin, vi), an.implied_terminal_growth(fin, vi, wd), an.implied_growth_cagr(p.hist, drivers, vi, 10, wd)
-    hist_cagr = (r["revenue"][H - 1] / r["revenue"][0]) ** (1 / (H - 1)) - 1
+    hist_cagr = (r["revenue"][H - 1] / r["revenue"][0]) ** (1 / (H - 1)) - 1 if H > 1 else None
     needs = [{"v": _r(v), "f": f, "what": w, "against": a} for v, f, w, a in (
         (i_w, "p1", "cost of capital", f"The model uses {_pct(res.wacc)}"), (i_g, "p1", "growth for ever", f"The model uses {_pct(res.terminal_growth)}"),
-        (i_c, "p0", "revenue growth a year, for ten years", f"The last {H - 1} years averaged {_pct(hist_cagr, 0)}")) if v is not None]
+        (i_c, "p0", "revenue growth a year, for ten years", "Only one year is on file" if hist_cagr is None else f"{'The last year grew' if H == 2 else f'The last {H - 1} years averaged'} {_pct(hist_cagr, 0)}")) if v is not None]
     op = an.operating_grid(p.hist, drivers, vi, wd)
     grids = [{"id": "wacc_g", "title": "Growth for ever and the cost of capital", "corner": "Growth for ever, by cost of capital", "cf": "p1", "rf": "p1",
               "cols": res.sensitivity_waccs, "rows": res.sensitivity_gs, "grid": res.sensitivity}]
@@ -397,8 +411,8 @@ def fcff_workspace(base: str, case: Optional[Case] = None, static: bool = True, 
     m = an.multiples(fin, res)
     mult = {"title": "What you pay, and what our value implies", "cols": ["At the price", "At our value"], "fc": None, "rows": [
         _row(f"EV to EBITDA, {cols[H - 1]}", [m["ev_ebitda_trailing"], m["dcf_ev_ebitda_trailing"]], "x1"), _row(f"EV to EBITDA, {cols[H]}", [m["ev_ebitda_forward"], m["dcf_ev_ebitda_forward"]], "x1"),
-        _row(f"Price to earnings, {cols[H - 1]}", [m["pe_trailing"], res.value_per_share * res.shares / r["net_income_owners"][H - 1]], "x1"),
-        _row(f"Price to earnings, {cols[H]}", [m["pe_forward"], res.value_per_share * res.shares / r["net_income_owners"][H]], "x1")]}
+        _row(f"Price to earnings, {cols[H - 1]}", [m["pe_trailing"], m["pe_trailing"] and m["pe_trailing"] * res.value_per_share / res.price], "x1"),
+        _row(f"Price to earnings, {cols[H]}", [m["pe_forward"], m["pe_forward"] and m["pe_forward"] * res.value_per_share / res.price], "x1")]}
 
     peers = _fcff_peers(p, fin, res) if p.peers_path else None
 
@@ -423,7 +437,7 @@ def fcff_workspace(base: str, case: Optional[Case] = None, static: bool = True, 
         _check("Inside the valuation", "Final-year spending covers depreciation", r["capex"][-1] >= r["depreciation"][-1], f"₹{_grp(r['capex'][-1])} crore against ₹{_grp(r['depreciation'][-1])} crore", warn=True),
         _check("Inside the valuation", "Final-year growth is not below growth for ever", drivers["revenue_growth"][-1] >= res.terminal_growth, f"{_pct(drivers['revenue_growth'][-1])} against {_pct(res.terminal_growth)}", warn=True),
         _check("Inside the valuation", "At least a quarter of the value falls inside the five-year forecast", res.tv_share_of_ev <= 0.75, f"{_pct(res.tv_share_of_ev, 0)} lies beyond {last}, so long-run assumptions carry the value", warn=True),
-        _check("Inside the valuation", "Bear is below base, and base below bull", low <= res.value_per_share <= high, f"₹{_grp(low)}, ₹{_grp(res.value_per_share)}, ₹{_grp(high)}", warn=True),
+        _check("Inside the valuation", "Bear is below base, and base below bull", low <= res.value_per_share <= high, f"{_inr(low)}, {_inr(res.value_per_share)}, {_inr(high)}", warn=True),
     ]
     npass = sum(c["ok"] for c in checks)
     n_fig = sum(1 for y in p.reported.data.values() for s in y.values() for v in s.values() if v is not None) if p.reported else 0
@@ -431,12 +445,12 @@ def fcff_workspace(base: str, case: Optional[Case] = None, static: bool = True, 
     ov = lambda n: rat[n][H - 1]
     chain = [
         ("filings", "Reported statements", "What did the company report?", f"{n_fig} figures from {H} years of annual reports; {sum(c['ok'] for c in checks if c['group'] == 'Against the filings')} of {len(ties)} totals agree", "Reported"),
-        ("analysis", "Ratio analysis", "How good is the business?", f"{_pct(ov('ebitda_margin'))} EBITDA margin, {_pct(ov('roce'))} return on capital, cash back in {ov('cash_conversion_cycle'):.0f} days", "Ratios"),
-        ("forecast", "Revenue build and drivers", "Where will growth come from?", (f"{len(seg.names)} businesses, " if seg else "") + f"revenue up {_pct(drivers['revenue_growth'][0])} in {fy[0]} and {_pct(drivers['revenue_growth'][-1])} by {last}", "Segments, Assumptions"),
-        ("statements", "Three-statement model", "What will it earn, own and owe?", f"Net income of ₹{_grp(r['net_income'][-1])} crore in {last}; " + (f"balances in all {fin.n} years" if bal < 0.5 else "does not balance"), "Model"),
+        ("analysis", "Ratio analysis", "How good is the business?", f"{_pct(ov('ebitda_margin') or 0)} EBITDA margin, {_pct(ov('roce') or 0)} return on capital, {_cycle(ov('cash_conversion_cycle'))}", "Ratios"),
+        ("forecast", "Revenue build and drivers", "Where will growth come from?", (f"{len(seg.names)} businesses, revenue" if seg else "Revenue") + f" up {_pct(drivers['revenue_growth'][0])} in {fy[0]} and {_pct(drivers['revenue_growth'][-1])} by {last}", "Segments, Assumptions"),
+        ("statements", "Three-statement model", "What will it earn, own and owe?", f"{'Net income' if r['net_income'][-1] >= 0 else 'A loss'} of ₹{_grp(abs(r['net_income'][-1]))} crore in {last}; " + (f"balances in all {fin.n} years" if bal < 0.5 else "does not balance"), "Model"),
         ("valuation", "Cost of capital", "What return should investors ask for?", f"{_pct(res.wacc, 2)} a year, with equity at {_pct(res.ke, 2)}", "DCF"),
-        ("valuation", "Three-stage cash flow (DCF)", "What is the cash worth today?", f"₹{_grp(res.value_per_share)} a share", "DCF"),
-        ("cases", "Scenarios and sensitivity", "What if we are wrong?", f"₹{_grp(low)} in the bear case, ₹{_grp(high)} in the bull case, ₹{_grp(weighted)} weighted", "Scenarios, Sens"),
+        ("valuation", "Three-stage cash flow (DCF)", "What is the cash worth today?", f"{_inr(res.value_per_share)} a share", "DCF"),
+        ("cases", "Scenarios and sensitivity", "What if we are wrong?", f"{_inr(low)} in the bear case, {_inr(high)} in the bull case, {_inr(weighted)} weighted", "Scenarios, Sens"),
         ("cases", "Reverse valuation", "What would make today's price fair?", (f"{_pct(i_c, 0)} revenue growth a year for ten years" if i_c is not None else "Nothing in a sensible range"), "Scenarios"),
         ("peers", "Comparable companies", "What do rivals trade at?", (f"₹{_grp(min(x['mid'] for x in peers['implied']))} to ₹{_grp(max(x['mid'] for x in peers['implied']))} a share at rivals' multiples" if peers else "Not built for this company yet"), "Comps" if peers else None),
         ("checks", "Model checks", "Can the model be trusted?", f"{npass} of {len(checks)} passed" + (f", {len(checks) - npass} flagged" if npass < len(checks) else ""), "Checks")]
@@ -649,7 +663,7 @@ def bank_workspace(base: str, case: Optional[Case] = None, static: bool = True, 
         ("statements", "Bank balance sheet and profit", "What will it earn, own and owe?", f"Net profit of ₹{_grp(f['pat'][-1])} crore in {last}, {_pct(f['roe'][-1])} on equity", "Model"),
         ("valuation", "Cost of equity", "What return should shareholders ask for?", f"{_pct(ke, 2)} a year", "Valuation"),
         ("valuation", "Residual income", "What is the bank worth beyond its book?", f"₹{_grp(res.value_per_share - res.subsidiaries_value / vi.shares)} a share for the bank alone", "Valuation"),
-        ("valuation", "Sum of the parts", "What are its subsidiaries worth?", f"₹{_grp(res.subsidiaries_value / vi.shares)} a share, taking the total to ₹{_grp(res.value_per_share)}", "Valuation"),
+        ("valuation", "Sum of the parts", "What are its subsidiaries worth?", f"₹{_grp(res.subsidiaries_value / vi.shares)} a share, taking the total to {_inr(res.value_per_share)}", "Valuation"),
         ("cases", "Sensitivity and reverse valuation", "What would make today's price fair?", (f"A {_pct(i_roe)} long-run return on equity" if i_roe is not None else "Nothing in a sensible range"), "Sens"),
         ("peers", "Comparable banks", "What do rivals trade at?", (f"₹{_grp(min(x['mid'] for x in peers['implied']))} to ₹{_grp(max(x['mid'] for x in peers['implied']))} a share at rivals' multiples" if peers else "Not built for this company yet"), "Peers" if peers else None),
         ("checks", "Model checks", "Can the model be trusted?", f"{npass} of {len(checks)} passed" + (f", {len(checks) - npass} flagged" if npass < len(checks) else ""), "Checks")]

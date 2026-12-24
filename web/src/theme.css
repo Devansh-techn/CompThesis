@@ -1,38 +1,44 @@
 /* Every colour in the app lives here. Changing the theme means changing this file only.
-   The source is an accountant's columnar pad: green cloth cover, pale green ruled paper, black figures,
-   red ink for minus, and a blue pen for anything the reader changes. */
+   Three colours: warm ivory for the ground, deep teal for words, panels and data, and coral for one job only,
+   what the reader does. The main button, a slider's handle and a figure they have changed are coral; nothing else is. */
 :root {
-  /* cover: the cloth */
-  --cover: #17392f;
-  --cover-ink: #f3f7ef;
-  --cover-ink-2: #b4c8bb;
-  --cover-line: rgba(243, 247, 239, 0.2);
-  --cover-neg: #ffb0a3;
-  --cover-pos: #a6dcb8;
-  --cover-hold: #ecd08a;
-  --yours: #a9c7ff;         /* the reader's own guess, blue pen on the cloth */
-  --paper: #fffffb;         /* a page of an annual report lying on the cover */
-  --mark: #cfe2c4;          /* the figures picked out on that page */
+  --ivory: #f3ece9;
+  --teal: #234e4b;
+  --coral: #ec6745;
 
-  /* pages: the paper */
-  --ground: #fcfdfa;
-  --ground-2: #e8f0e3;      /* the pad's green: forecast years and quiet panels */
-  --ink: #15231d;
-  --ink-2: #43524a;
-  --ink-3: #5d6c64;
-  --line: rgba(23, 57, 47, 0.15);
-  --line-strong: rgba(23, 57, 47, 0.46);
+  /* cover: the teal band */
+  --cover: var(--teal);
+  --cover-ink: #f3ece9;
+  --cover-ink-2: #b9cdc8;
+  --cover-line: rgba(243, 236, 233, 0.22);
+  --cover-neg: #ffb8a2;
+  --cover-pos: #a8dec4;
+  --cover-hold: #efd08c;
+  --yours: #ff9f82;         /* what the reader set, on teal */
+  --paper: #fbf7f5;         /* a page of an annual report lying on the cover */
+  --mark: #f7cdbf;          /* the figures picked out on that page */
+
+  /* pages: the ivory */
+  --ground: var(--ivory);
+  --ground-2: #e6e3dc;      /* forecast years and quiet panels: ivory with a little teal in it */
+  --ink: var(--teal);
+  --ink-2: #3d5f5c;
+  --ink-3: #4c6865;
+  --line: rgba(35, 78, 75, 0.17);
+  --line-strong: rgba(35, 78, 75, 0.5);
 
   /* data */
-  --data: #236a4c;          /* our value, reported figures, the subject company */
-  --data-2: #9db3a5;        /* comparison series */
-  --accent: #1f55b5;        /* what the reader changes: sliders and what-if lines */
-  --edit: #1f55b5;          /* figures the reader may change: blue, as in the Excel model */
-  --edit-wash: #e4ecfa;
-  --neg: #b3271e;
-  --pos: #1d6b45;
+  --data: var(--teal);      /* our value, reported figures, the subject company */
+  --data-2: #9db6b1;        /* comparison series */
+  --accent: #d4502c;        /* coral, one step darker so a thin line of it still shows on ivory */
+  --edit: #b0421f;          /* text the reader has changed */
+  --edit-wash: #fbded4;
+  --neg: #a63a20;
+  --pos: #1b6e57;
   --hold: #7a5810;
-  --heat-neg: 179, 39, 30;  /* sensitivity shading, as r, g, b */
-  --heat-pos: 35, 106, 76;
-  --focus: #1f55b5;
+  --heat-neg: 236, 103, 69; /* sensitivity shading, as r, g, b */
+  --heat-pos: 35, 78, 75;
+  --focus: #b0421f;
+  --cta: var(--coral);
+  --cta-ink: #0e2624;
 }

@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, fmt, type Accounts, type CompanyListItem, type Features, type Landing } from './api'
+import { api, fmt, type Accounts, type CompanyListItem, type Features } from './api'
 import { AccountProvider, useAccount } from './account'
 import { Brand } from './brand'
 import { AccountPage, type Mode } from './AccountPage'
 import { CompanyPage, isTab, TABS } from './CompanyPage'
 import { ExtractView } from './ExtractView'
+import { Finder, useUniverse } from './Finder'
 import { Home } from './Home'
 import { Chevron } from './icons'
-import { LandingPage } from './LandingPage'
 import { ModelsPage } from './ModelsPage'
+import { Words } from './Words'
 import type { Tab } from './api'
 
 type View = { kind: 'home' } | { kind: 'company'; id: string; tab: Tab } | { kind: 'models'; at?: string } | { kind: 'extract' } | { kind: 'account'; mode: Mode }
@@ -48,20 +49,13 @@ function Me() {
   )
 }
 
-export function Masthead({ list, view, features }: { list: CompanyListItem[] | null; view: View; features: Features | null }) {
-  const menu = useMenu()
+export function Masthead({ view, features }: { view: View; features: Features | null }) {
   return (
     <header className="masthead">
       <Brand />
+      {view.kind !== 'home' && <Finder />}
       <nav aria-label="Main">
-        <details className="menu" ref={menu}>
-          <summary>Companies<Chevron /></summary>
-          <div className="menu-list">
-            {list?.filter((c) => !c.error).map((c) => (
-              <a key={c.id} href={`#/company/${c.id}`} aria-current={view.kind === 'company' && view.id === c.id ? 'page' : undefined}>{c.short_name ?? c.name}<span className={`rate-${c.rating}`}>{fmt.rating(c.rating ?? '')}</span></a>
-            ))}
-          </div>
-        </details>
+        <a href="#/" aria-current={view.kind === 'home' ? 'page' : undefined}>Companies</a>
         <a href="#/models" aria-current={view.kind === 'models' ? 'page' : undefined}>Models</a>
         {features?.extract && <a className="wide" href="#/extract" aria-current={view.kind === 'extract' ? 'page' : undefined}>Read a filing</a>}
         <Me />
@@ -74,20 +68,17 @@ export default function App() {
   const [boot, setBoot] = useState<{ features: Features; accounts: Accounts | null } | null>(null)
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => { api.health().then(setBoot).catch((e: Error) => setErr(e.message)) }, [])
-  return <AccountProvider accounts={err ? null : boot ? boot.accounts : undefined}><Pages features={boot?.features ?? null} down={err} /></AccountProvider>
+  return <AccountProvider accounts={err ? null : boot ? boot.accounts : undefined}><Pages features={boot?.features ?? null} /></AccountProvider>
 }
 
-/** Anyone sees the landing page. Everything else asks for a sign-in first, then carries on to the page that was wanted. */
-function Pages({ features, down }: { features: Features | null; down: string | null }) {
+/** Anyone sees the front page. Everything else asks for a sign-in first, then carries on to the page that was wanted. */
+function Pages({ features }: { features: Features | null }) {
   const acc = useAccount()
   const [view, setView] = useState<View>(parse(location.hash))
-  const [land, setLand] = useState<Landing | null>(null)
-  const [err, setErr] = useState<string | null>(null)
   const next = useRef('/')
   useEffect(() => {
     const on = () => { const v = parse(location.hash); if (v.kind !== 'account') next.current = location.hash.replace(/^#/, '') || '/'; setView(v) }
     window.addEventListener('hashchange', on)
-    api.landing().then(setLand).catch((e: Error) => setErr(e.message))
     return () => window.removeEventListener('hashchange', on)
   }, [])
   useEffect(() => { if (acc.recovery) location.hash = '/reset' }, [acc.recovery])
@@ -102,12 +93,12 @@ function Pages({ features, down }: { features: Features | null; down: string | n
   useEffect(() => {
     if (inside && !account) return
     scrollTo(0, 0)
-    document.title = account ? `${{ 'sign-in': 'Sign in', 'sign-up': 'Create an account', forgot: 'Reset your password', reset: 'Choose a new password' }[account]}, CompThesis` : 'CompThesis: what Indian companies are worth, worked out in the open'
+    document.title = account ? `${{ 'sign-in': 'Sign in', 'sign-up': 'Create an account', forgot: 'Reset your password', reset: 'Choose a new password' }[account]}, CompThesis` : 'CompThesis'
   }, [inside, account])
 
   if (!acc.ready && (guarded || view.kind === 'account')) return <div className="cover wait" aria-busy="true"><div className="wrap" /></div>
-  if (account) return <AccountPage key={account} mode={account} land={land} next={next.current} />
-  if (!inside) return <LandingPage land={land} error={err ?? down} />
+  if (account) return <AccountPage key={account} mode={account} next={next.current} />
+  if (!inside) return <Words />
   return <Inside view={view} features={features} />
 }
 
@@ -116,18 +107,21 @@ function Inside({ view, features }: { view: View; features: Features | null }) {
   const [list, setList] = useState<CompanyListItem[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => { api.companies().then(setList).catch((e: Error) => setErr(e.message)) }, [])
-  const co = view.kind === 'company' ? list?.find((c) => c.id === view.id) : undefined
+  const [all, allErr] = useUniverse()
+  const row = view.kind === 'company' ? all?.rows.find((r) => r.id === view.id) : undefined
+  const co: CompanyListItem | undefined = view.kind !== 'company' ? undefined : list?.find((c) => c.id === view.id)
+    ?? (row && { id: row.id, name: row.name, ticker: row.sym, sector: row.ind, price: row.price, value: row.value, price_date: all?.date, auto: true })
   useEffect(() => {
     const part = view.kind === 'models' && view.at ? document.getElementById(view.at) : null
     if (part) part.scrollIntoView(); else window.scrollTo(0, 0)
   }, [view])
   useEffect(() => {
     const tab = view.kind === 'company' && view.tab !== 'overview' ? ` ${TABS.find(([k]) => k === view.tab)![1].toLowerCase()}` : ''
-    document.title = co ? `${co.short_name ?? co.name}${tab}: ${fmt.inr(co.value)} against ${fmt.price(co.price)}, CompThesis`
+    document.title = co ? `${co.short_name ?? co.name}${tab}${co.value ? `: ${fmt.inr(co.value)} against ${fmt.price(co.price)}` : ''}, CompThesis`
       : view.kind === 'extract' ? 'Read a filing, CompThesis' : view.kind === 'models' ? 'The models, CompThesis' : 'CompThesis: valuation models for Indian companies, from their filings'
   }, [view, co])
-  const top = <Masthead list={list} view={view} features={features} />
-  const others = list?.filter((c) => !c.error && c.id !== co?.id) ?? []
+  const top = <Masthead view={view} features={features} />
+  const others = co && !co.auto ? list?.filter((c) => !c.error && c.id !== co.id) ?? [] : []
   return (
     <>
       {err ? (
@@ -135,8 +129,8 @@ function Inside({ view, features }: { view: View; features: Features | null }) {
       ) : view.kind === 'home' ? <Home top={top} list={list} />
         : view.kind === 'models' ? <ModelsPage top={top} list={list} extract={!!features?.extract} />
         : view.kind === 'extract' ? <ExtractView top={top} enabled={features?.extract ?? null} />
-          : !list ? <div className="cover wait"><div className="wrap">{top}</div></div>
-            : !co || co.error ? <div className="cover wait"><div className="wrap">{top}<p className="error" role="alert">{co?.error ? `This company’s model did not load: ${co.error}` : 'There is no company at this address. Pick one from the Companies menu.'}</p></div></div>
+          : !co && (!list || (!all && !allErr)) ? <div className="cover wait" aria-busy="true"><div className="wrap">{top}</div></div>
+            : !co || co.error ? <div className="cover wait"><div className="wrap">{top}<p className="error" role="alert">{co?.error ? `This company’s model did not load: ${co.error}` : 'There is no company at this address. Search for it by name above.'}</p></div></div>
               : view.kind === 'company' && <CompanyPage key={co.id} id={co.id} tab={view.tab} co={co} top={top} localAi={!!features?.local_ai && !(acc.enabled && acc.person?.guest)} />}
       <footer><div className="wrap">
         {co && others.length > 0 && <p style={{ marginBottom: 16, color: 'var(--ink)' }}>Read next: {others.map((c, i) => <span key={c.id}>{i > 0 && ' or '}<a href={`#/company/${c.id}`}>{c.short_name ?? c.name}</a></span>)}</p>}

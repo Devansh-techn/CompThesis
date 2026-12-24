@@ -8,7 +8,7 @@ export const STEPS = 6
 const fy = (y: number) => `FY${y % 100}`
 
 /** One set of 21 shapes that carries Asian Paints from its filing to its value. k is the step, and may be between two. */
-export function StoryStage({ s, k, W, H, guess, mark = 1 }: { s: Story; k: number; W: number; H: number; guess: number | null; mark?: number }) {
+export function StoryStage({ s, k, W, H, mark = 1 }: { s: Story; k: number; W: number; H: number; mark?: number }) {
   const id = useId()
   const small = W < 560, n = s.flows.vals.length, hist = s.n_hist
   const base = H - (small ? 40 : 56), top = small ? 44 : 72, span = base - top
@@ -26,7 +26,7 @@ export function StoryStage({ s, k, W, H, guess, mark = 1 }: { s: Story; k: numbe
     const rx = W / s.revenue.length, rMax = Math.max(...s.revenue), rh = (v: number) => (v / rMax) * span
     const fx = W / n, fMax = Math.max(...s.flows.vals), fh = (v: number) => (v / fMax) * span
     const cum = s.flows.pv.reduce<number[]>((a, v) => [...a, a[a.length - 1] + v], [0]), ev = cum[n] + s.terminal
-    const vx = (s.value / (Math.max(s.price, guess ?? 0) * 1.05)) * W
+    const vx = (s.value / (s.price * 1.05)) * W
     const flow = (i: number) => i - hist
     const cell = (i: number) => box(sx + pad + labelW + cw * i + 2, line(0) + 1, cw - 4, row * 3 - 2, 1, 1, 1)
     return [
@@ -37,13 +37,13 @@ export function StoryStage({ s, k, W, H, guess, mark = 1 }: { s: Story; k: numbe
       all((i) => (i < hist ? box(0, mid, 0, bh, 0) : i === T ? box((cum[n] / ev) * W + 1, mid, (s.terminal / ev) * W - 1, bh, 0.42) : box((cum[flow(i)] / ev) * W, mid, (s.flows.pv[flow(i)] / ev) * W - 1, bh, 1, flow(i) < s.flows.n_solid ? 1 : 0))),
       all((i) => (i < hist ? box(0, mid, 0, bh, 0) : i === T ? box((cum[n] / ev) * vx, mid, (s.terminal / ev) * vx, bh) : box((cum[flow(i)] / ev) * vx, mid, (s.flows.pv[flow(i)] / ev) * vx + 0.6, bh))),
     ]
-  }, [s, W, H, guess])   // eslint-disable-line
+  }, [s, W, H])   // eslint-disable-line
 
   const a = Math.min(Math.floor(k), STEPS - 1), b = Math.min(a + 1, STEPS - 1), t = k - a
   const near = (i: number) => clamp(1 - Math.abs(k - i) * 2.6)
   const boxes = frames[a].map((p, i) => { const q = frames[b][i]; const d = clamp(t * 1.35 - (i / frames[a].length) * 0.35); return { x: mix(p.x, q.x, d), y: mix(p.y, q.y, d), w: mix(p.w, q.w, d), h: mix(p.h, q.h, d), o: mix(p.o, q.o, d), s: mix(p.s, q.s, d), m: mix(p.m, q.m, clamp(d * 1.6)) } })
   const paper = clamp(1 - k * 2.2), end = clamp((k - 4.35) / 0.65)
-  const max = Math.max(s.price, guess ?? 0) * 1.05, X = (v: number) => (v / max) * W, last = n - 1
+  const max = s.price * 1.05, X = (v: number) => (v / max) * W, last = n - 1
   const F = small ? 12 : 15
   const at = (i: number) => frames[2][hist + i], cum = (m: number) => s.flows.pv.slice(0, m).reduce((x, v) => x + v, 0) / s.enterprise * W
   const parts: [string, number, number, number][] = [[`${fy(s.flows.years[0])} to ${fy(s.flows.years[s.flows.n_solid - 1])}`, 0, cum(s.flows.n_solid), s.explicit],
@@ -97,7 +97,6 @@ export function StoryStage({ s, k, W, H, guess, mark = 1 }: { s: Story; k: numbe
           <text x={Math.max(X(s.value), small ? 62 : 150)} y={mid - 14} fontSize={F} fill="var(--cover-ink-2)">our value</text>
           <text x={X(s.price)} y={mid - (small ? 32 : 46)} fontFamily="var(--serif)" fontSize={small ? 34 : 84}>{fmt.price(s.price)}</text>
           <text x={X(s.price)} y={mid - 14} fontSize={F} fill="var(--cover-ink-2)">the price</text>
-          {guess != null && <g><path d={`M${X(guess)} ${mid - 6}v${bh + 34}`} stroke="var(--yours)" strokeWidth="4" /><text fill="var(--yours)" x={clamp(X(guess), 90, W)} y={mid + bh + (small ? 48 : 54)} fontSize={small ? 14 : 17}>you said {fmt.inr(guess)}</text></g>}
         </g>
       </g>}
     </svg>

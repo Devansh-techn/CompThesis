@@ -161,6 +161,8 @@ class ValuationInputs:
     associates_method: str = "book"
     other_debt_like: float = 0.0   # e.g. put-option liabilities for further stake purchases
     fade_years: int = 0            # three-stage DCF: years of growth / return fade between forecast and terminal
+    fade_return_floor: bool = False        # fade stage: return on new capital never starts below the cost of capital
+    fade_return_cap: Optional[float] = None   # ... nor above this (models by rule: the return on the capital already in use)
     associates_value_override: Optional[float] = None   # used by reverse-DCF solvers to hold associates fixed
 
 

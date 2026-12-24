@@ -267,7 +267,7 @@ MAXL = 15  # maximum fade years supported live in the workbook
 
 
 def _write_stage2(ws, top: int, N: int, nopat_n: str, fcff_n: str, gstart: str, g: str, w: str, ronic: str,
-                  Lc: str, mid: str) -> Dict[str, str]:
+                  Lc: str, mid: str, floor: bool = False, cap: Optional[float] = None) -> Dict[str, str]:
     """Stage-2 fade block in rows top..top+11, columns C..Q (s = 1..MAXL). Returns key cell addresses."""
     _put(ws, f"A{top}", "Stage 2: fade years after the explicit forecast", font=HDR_FONT, fill=HDR_FILL)
     _put(ws, f"B{top}", "", fill=HDR_FILL)
@@ -289,13 +289,43 @@ def _write_stage2(ws, top: int, N: int, nopat_n: str, fcff_n: str, gstart: str, 
         _put(ws, f"{X}{top + 6}", f"={N}+{s_}-0.5*{mid}", "0.0")
         _put(ws, f"{X}{top + 7}", f"=IF({act},{X}{top + 5}/(1+{w})^{X}{top + 6},0)", MONEY)
     _put(ws, f"A{top + 9}", "Return on new capital at start of fade (final-year growth / reinvestment rate)")
-    _put(ws, f"C{top + 9}", f"=IF(1-{fcff_n}/{nopat_n}>0,{gstart}/(1-{fcff_n}/{nopat_n}),{ronic})", PCT)
+    start = f"IF(1-{fcff_n}/{nopat_n}>0,{gstart}/(1-{fcff_n}/{nopat_n}),{ronic})"
+    if cap is not None:                              # no new money earns more than the capital already in use
+        start = f"MIN({start},{cap!r})"
+    _put(ws, f"C{top + 9}", f"=MAX({start},{w})" if floor else f"={start}", PCT)
     _put(ws, f"A{top + 10}", "Sum of PV of fade-stage FCFF")
     _put(ws, f"C{top + 10}", f"=SUM(C{top + 7}:{L(2 + MAXL)}{top + 7})", MONEY)
     _put(ws, f"A{top + 11}", "NOPAT at end of fade (base for terminal value)")
     _put(ws, f"C{top + 11}", f"=IF({Lc}>0,INDEX(C{top + 4}:{L(2 + MAXL)}{top + 4},1,{Lc}),{nopat_n})", MONEY)
     return {"ronic_start": f"C{top + 9}", "sum_pv": f"C{top + 10}", "nopat_end": f"C{top + 11}",
             "ronic_row": top + 2, "period_row": top + 6}
+
+
+RULE_WORDS = (("COGS (excl. depreciation)", "Materials and running costs (excl. depreciation)"), ("SG&A and other opex (excl. depreciation)", "Staff cost"), ("SG&A % of revenue", "Staff cost % of revenue"),
+              ("COGS", "Cost"), ("Gross margin", "Margin before staff cost"), ("Other debt-like items", "Minority interest beyond book value"))
+
+
+def _unrated(wb, lines: List[str]) -> None:
+    """A model built by rule: no Buy or Sell in any cell, plain names for its two cost lines, and what it is on the cover."""
+    for ws in wb:
+        for row in ws.iter_rows():
+            for c in row:
+                if not isinstance(c.value, str):
+                    continue
+                if ws.title in ("Assumptions", "Ratios") and c.value.startswith("=") and "/" in c.value and "IFERROR" not in c.value:
+                    c.value = f'=IFERROR({c.value[1:]},"")'          # a company without debt has no rate of interest to show
+                elif '"BUY"' in c.value:
+                    c.value = "Not rated"
+                elif c.value.startswith(("Buy threshold", "Sell threshold")):
+                    c.value = "Not used in this model"
+                elif not c.value.startswith("="):
+                    for a, b in RULE_WORDS:
+                        c.value = c.value.replace(a, b)
+    ws = wb["Cover"]
+    at = next(r for r in range(3, 40) if ws.cell(r, 1).value is None and ws.cell(r + 1, 1).value is None) + 1
+    for i, t in enumerate(lines):
+        c = ws.cell(at + i, 1, t)
+        c.alignment = Alignment(wrap_text=True, vertical="top")
 
 
 def export_workbook(path: str, name: str, ticker: str, unit: str, fin: Financials, vi: ValuationInputs,
@@ -306,7 +336,8 @@ def export_workbook(path: str, name: str, ticker: str, unit: str, fin: Financial
                     reported=None,
                     engine_checks: Optional[Dict] = None,
                     segments=None,
-                    peers: Optional[Dict] = None) -> str:
+                    peers: Optional[Dict] = None,
+                    by_rule: Optional[List[str]] = None) -> str:
     """Write the workbook.
 
     fin:            forecast() output (actuals + forecast, with .drivers set)
@@ -314,6 +345,7 @@ def export_workbook(path: str, name: str, ticker: str, unit: str, fin: Financial
     notes:          assumption key -> written justification (shown beside each input)
     reported:       reported.Reported; when given, actual columns are formulas on a 'Reported' sheet
     engine_checks:  optional engine-computed (static) analytics: operating grid, implied WACC, implied CAGR
+    by_rule:        lines for the cover of a model nobody has reviewed; it then carries no rating anywhere
     """
     scenarios = list(scenarios or DEFAULT_SCENARIOS)
     if len(scenarios) != 3:
@@ -652,7 +684,7 @@ def export_workbook(path: str, name: str, ticker: str, unit: str, fin: Financial
     per_rng = f"${firstF}$34:${lastF}$34"
     ST2 = 93
     st = _write_stage2(wd, ST2, N, f"${lastF}$29", f"${lastF}$33", f"{AL('revenue_growth', T - 1)}", "$C$22",
-                       "$C$21", "$C$23", "$C$37", "$C$10")
+                       "$C$21", "$C$23", "$C$37", "$C$10", vi.fade_return_floor, vi.fade_return_cap)
 
     summ = [
         (39, "Sum of PV of FCFF (explicit + fade)", f"=SUM({firstF}36:{lastF}36)+{st['sum_pv']}", MONEY),
@@ -797,7 +829,7 @@ def export_workbook(path: str, name: str, ticker: str, unit: str, fin: Financial
         fcff_last = f"{lastF}{rows_s['fcff']}"
         st_s = _write_stage2(ws, FS + 12, N, f"${lastF}${rows_s['nopat']}", f"${lastF}${rows_s['fcff']}",
                              f"${lastF}${sd['revenue_growth']}", f"$C${FS + 1}", f"$C${FS}", "DCF!$C$23",
-                             "DCF!$C$37", "DCF!$C$10")
+                             "DCF!$C$37", "DCF!$C$10", vi.fade_return_floor, vi.fade_return_cap)
         sumrows = [
             ("WACC used", f"=DCF!$C$19+$I$2", "0.00%"),
             ("Terminal growth used", f"=DCF!$C$7+$L$2", "0.00%"),
@@ -1230,5 +1262,7 @@ def export_workbook(path: str, name: str, ticker: str, unit: str, fin: Financial
     wd.add_data_validation(dv01)
     dv01.add("C10")
     dv01.add("C24")
+    if by_rule is not None:
+        _unrated(wb, by_rule)
     wb.save(path)
     return path

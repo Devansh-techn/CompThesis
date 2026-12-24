@@ -381,46 +381,46 @@ def _face() -> str:
 CSS = _face() + r"""
 @page { size: A4; margin: 14mm 13mm 16mm 13mm; }
 * { box-sizing: border-box; }
-body { font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', sans-serif; color: #15231d; font-size: 9.2pt;
+body { font-family: 'Source Sans 3', 'Source Sans Pro', 'DejaVu Sans', sans-serif; color: #1f4542; font-size: 9.2pt;
        line-height: 1.38; margin: 0; font-variant-numeric: tabular-nums; }
 h1, h2, .sub, .rating .r { font-family: 'Tiro Devanagari Hindi', 'Source Serif 4', serif; font-weight: 400; }
 h1 { font-size: 23pt; line-height: 1.15; margin: 2px 0 0; }
-h2 { font-size: 14pt; margin: 0 0 6px; padding-bottom: 3px; border-bottom: 1.5px solid #15231d; }
-h3 { font-size: 9.6pt; margin: 9px 0 3px; color: #15231d; }
+h2 { font-size: 14pt; margin: 0 0 6px; padding-bottom: 3px; border-bottom: 1.5px solid #1f4542; }
+h3 { font-size: 9.6pt; margin: 9px 0 3px; color: #1f4542; }
 p { margin: 0 0 6px; text-align: left; }
 .page { page-break-after: always; }
 .page:last-child { page-break-after: auto; }
-.kicker { font-size: 8.6pt; color: #5d6c64; }
-.sub { font-size: 12pt; color: #43524a; margin-top: 2px; }
-.top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #15231d; padding-bottom: 8px; margin-bottom: 10px; }
+.kicker { font-size: 8.6pt; color: #4c6865; }
+.sub { font-size: 12pt; color: #3d5f5c; margin-top: 2px; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1f4542; padding-bottom: 8px; margin-bottom: 10px; }
 .rating { text-align: right; }
-.rating .r { font-size: 23pt; line-height: 1.15; color: #15231d; }
+.rating .r { font-size: 23pt; line-height: 1.15; color: #1f4542; }
 .rating table { margin-left: auto; }
 .grid2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; }
 .grid2e { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.box { background: #eef4ea; padding: 7px 9px; margin-bottom: 8px; }
+.box { background: #f3ece9; padding: 7px 9px; margin-bottom: 8px; }
 .box h3 { margin-top: 0; }
 table { border-collapse: collapse; width: 100%; font-size: 8.2pt; }
-th, td { padding: 2.2px 4px; text-align: right; border-bottom: 0.5px solid #dde6dc; white-space: nowrap; }
+th, td { padding: 2.2px 4px; text-align: right; border-bottom: 0.5px solid #ddd8d2; white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; }
-thead th { border-bottom: 1px solid #15231d; font-weight: 600; color: #15231d; }
-td.e, th.e { background: #eef4ea; }
+thead th { border-bottom: 1px solid #1f4542; font-weight: 600; color: #1f4542; }
+td.e, th.e { background: #f3ece9; }
 tr.b td { font-weight: 600; }
-tr.x td { color: #5d6c64; }
-.small { font-size: 7.4pt; color: #5d6c64; }
+tr.x td { color: #4c6865; }
+.small { font-size: 7.4pt; color: #4c6865; }
 .headline { font-size: 10.4pt; font-weight: 600; margin: 0 0 8px; }
 .thesis h3 { margin: 7px 0 2px; }
 .chart { margin: 2px 0 4px; }
 .chart svg { width: 100%; height: auto; }
-.cap { font-size: 7.6pt; font-weight: 600; color: #15231d; margin-top: 4px; }
-.src { font-size: 6.8pt; color: #5d6c64; margin-bottom: 6px; }
+.cap { font-size: 7.6pt; font-weight: 600; color: #1f4542; margin-top: 4px; }
+.src { font-size: 6.8pt; color: #4c6865; margin-bottom: 6px; }
 ul { margin: 0 0 6px 14px; padding: 0; }
 li { margin: 0 0 3px; }
 .toc td { border: none; padding: 2px 0; font-size: 9.5pt; text-align: left; }
 td.l, th.l { text-align: left; white-space: normal; }
-.kv td { border-bottom: 0.5px solid #dde6dc; }
-.sens td.c { font-weight: 700; background: #dcead9; }
-.disc { font-size: 7.4pt; color: #5d6c64; }
+.kv td { border-bottom: 0.5px solid #ddd8d2; }
+.sens td.c { font-weight: 700; background: #e6e3dc; }
+.disc { font-size: 7.4pt; color: #4c6865; }
 """
 
 FULL = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>{{ c.title }} - equity research</title><style>{{ css|safe }}</style></head><body>
@@ -610,7 +610,7 @@ def typeset(html: str) -> str:
 
 def to_pdf(html: str, pdf_path: str, footer_left: str) -> None:
     from playwright.sync_api import sync_playwright
-    footer = (f'<div style="font-family:Source Sans 3,sans-serif;font-size:7px;color:#5d6c64;width:100%;padding:0 13mm;'
+    footer = (f'<div style="font-family:Source Sans 3,sans-serif;font-size:7px;color:#4c6865;width:100%;padding:0 13mm;'
               f'display:flex;justify-content:space-between"><span>{footer_left}</span>'
               f'<span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>')
     with sync_playwright() as pw:

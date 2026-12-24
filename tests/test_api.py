@@ -142,12 +142,12 @@ def test_public_mode_switches_off_upload_and_local_ai(monkeypatch):
     assert client.get("/api/companies/pidilite/commentary").status_code == 403
 
 
-def test_front_page_carries_its_own_address_and_current_figures():
-    """Link previews are fixed text, so this fails when the price or the value moves and the text does not."""
+def test_front_page_is_words_only_and_carries_its_own_address():
+    """The front page names no company and no price, in its text or in its link preview."""
     r = client.get("/", headers={"host": "compthesis.example", "x-forwarded-proto": "https"})
     assert r.status_code == 200 and 'content="https://compthesis.example/share.png"' in r.text
-    s = client.get("/api/landing").json()["story"]
-    assert f"₹{s['price']:,.0f}" in r.text and f"₹{s['value']:,.0f}" in r.text
+    assert "Few can show the working" in r.text
+    assert "₹" not in r.text and "Asian Paints" not in r.text
     evil = client.get("/", headers={"host": 'x"><script>'})
     assert '"><script>' not in evil.text.replace('"></script>', "")
 

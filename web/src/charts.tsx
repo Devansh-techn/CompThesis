@@ -76,7 +76,7 @@ export function YearLine({ title, years, vals, ours, f, nHist }: YearProps) {
 }
 
 /** Where rivals’ multiples would put the shares, against our value and the price, on one rupee scale. */
-export function Ranges({ rows, value, price, mine }: { rows: Implied[]; value: number; price: number; mine: boolean }) {
+export function Ranges({ rows, value, price, mine, auto }: { rows: Implied[]; value: number; price: number; mine: boolean; auto?: boolean }) {
   const [ref, W] = useWidth<HTMLElement>()
   const max = Math.max(price, value, ...rows.map((r) => r.high)) * 1.06, small = W < 560
   const L = small ? 0 : 176, x = (v: number) => L + ((W - L - 8) * v) / max, rh = small ? 64 : 52, h = 40 + rows.length * rh
@@ -85,7 +85,7 @@ export function Ranges({ rows, value, price, mine }: { rows: Implied[]; value: n
     <figure ref={ref}>
       <svg className="chart" width={W} height={h + 8} role="img" aria-label={rows.map((r) => `${r.label}: ${fmt.inr(r.low)} to ${fmt.inr(r.high)}, middle ${fmt.inr(r.mid)}`).join('. ')}>
         {W > 0 && <>
-          {([[value, `${mine ? 'Your' : 'Our'} value ${fmt.inr(value)}`], [price, `Price ${fmt.price(price)}`]] as [number, string][]).map(([v, lab], k) => (
+          {([[value, `${mine ? 'Your value' : auto ? 'Value by rule' : 'Our value'} ${fmt.inr(value)}`], [price, `Price ${fmt.price(price)}`]] as [number, string][]).map(([v, lab], k) => (
             <g key={lab}><path d={`M${x(v)} 26V${h}`} stroke="var(--data)" strokeWidth="1.5" strokeDasharray={k ? '4 4' : undefined} />
               <text className="on" x={x(v)} y="16" textAnchor={close ? (v <= Math.min(price, value) ? 'end' : 'start') : x(v) > W - 80 ? 'end' : x(v) < L + 60 ? 'start' : 'middle'}>{lab}</text></g>))}
           {rows.map((r, i) => {
@@ -95,7 +95,7 @@ export function Ranges({ rows, value, price, mine }: { rows: Implied[]; value: n
                 <text className="on halo" x="0" y={small ? y - 18 : y + 5}>{r.label}{small && `, middle ${fmt.inr(r.mid)}`}</text>
                 <rect x={x(r.low)} y={y - 9} width={x(r.high) - x(r.low)} height="18" fill="var(--data-2)" opacity="0.55" />
                 <rect x={x(r.mid) - 2} y={y - 12} width="4" height="24" fill="var(--data)" />
-                {!small && <text x={x(r.high) + 10 + 130 > W ? x(r.low) - 10 : x(r.high) + 10} textAnchor={x(r.high) + 140 > W ? 'end' : 'start'} y={y + 5}>middle {fmt.inr(r.mid)}</text>}
+                {!small && <text className="halo" x={x(r.high) + 10 + 130 > W ? x(r.low) - 10 : x(r.high) + 10} textAnchor={x(r.high) + 140 > W ? 'end' : 'start'} y={y + 5}>middle {fmt.inr(r.mid)}</text>}
               </g>)
           })}
         </>}

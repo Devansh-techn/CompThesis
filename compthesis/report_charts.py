@@ -14,9 +14,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib import font_manager  # noqa: E402
 
-# The same colours as the web app (web/src/theme.css): one green for our figures, paler greens for forecasts, ranges and rivals.
-S1, SOFT, PALE = "#236a4c", "#6ba386", "#a9c8b7"
-INK, INK2, GRID, NEUTRAL, LIGHT = "#15231d", "#5d6c64", "#dde6dc", "#93a39a", "#c6d6cb"
+# The same colours as the web app (web/src/theme.css): one teal for our figures, paler teals for forecasts, ranges and rivals.
+S1, SOFT, PALE = "#234e4b", "#6f9691", "#a9c0bb"
+INK, INK2, GRID, NEUTRAL, LIGHT = "#1f4542", "#4c6865", "#ddd8d2", "#8fa5a1", "#cbd5d1"
 FONT = "Source Sans 3"
 
 logging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR)

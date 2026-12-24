@@ -1,13 +1,14 @@
 export type Tab = 'overview' | 'filings' | 'analysis' | 'forecast' | 'statements' | 'valuation' | 'cases' | 'peers' | 'checks'
 export type Link = { tab: Tab; name: string; q: string; out: string; sheet: string | null }
-export type Result = { value: number; fye: number; price: number; upside: number; rating: string; low: number; high: number; range_label: string; weighted: number | null; exit: number | null }
+/** Value, rating and range are missing when a model built by rule finds no value, and it never has a rating. */
+export type Result = { value: number | null; fye: number | null; price: number | null; upside: number | null; rating: string | null; low: number | null; high: number | null; range_label: string; weighted: number | null; exit: number | null }
 
 export type CompanyListItem = Partial<Result> & {
   id: string; error?: string; engine?: string; name?: string; ticker?: string; method?: string; price_date?: string | null
-  short_name?: string | null; subtitle?: string | null; sector?: string | null; cover?: string | null; report?: string | null; chain?: Link[]
+  short_name?: string | null; subtitle?: string | null; sector?: string | null; cover?: string | null; report?: string | null; chain?: Link[]; auto?: boolean
 }
 
-export type Row = { label: string; vals: (number | null)[]; f?: string; s?: 'total' | 'memo' | 'check'; note?: string; feeds?: string | null }
+export type Row = { label: string; vals: (number | null)[]; f?: string; s?: 'total' | 'memo' | 'check'; note?: string; feeds?: string | null; id?: string }
 export type Grid2 = { title: string; cols: string[]; fc: number | null; rows: Row[]; fs?: string[]; sources?: { year: number; text: string; url: string | null }[] }
 export type Driver = { key: string; label: string; f: string; step?: number; hist: (number | null)[]; vals: number[]; model: number[]; note: string; locked?: boolean }
 export type Input = { key: string; label: string; f: string; step: number; val: number; model: number; note: string }
@@ -19,16 +20,17 @@ export type Prices = { date: string; close: number; index: number | null }[]
 export type Implied = { label: string; low: number; mid: number; high: number }
 
 export type Model = {
-  id: string; engine: 'fcff' | 'bank'; name: string; ticker: string; method: string; years: number[]; n_hist: number
+  id: string; engine: 'fcff' | 'bank' | 'equity' | 'none'; name: string; ticker: string; method: string; years: number[]; n_hist: number
   result: Result; statements: Grid2[]; drivers: { title: string; rows: Driver[] }[]; segments: Grid2 | null; ratios: Grid2[]
   charts: { title: string; kind: 'bars' | 'line'; vals: (number | null)[]; f: string }[]
   coc: Line[]; schedule: Grid2[]; terminal: Line[]; bridge: { label: string; v: number; total: boolean }[]
   flows: { years: number[]; vals: number[]; pv: number[]; n_solid: number } | null
   inputs: Input[]; fixed: Line[]; needs: { v: number; f: string; what: string; against: string }[]; grids: Heat[]
   scenarios: { name: string; p: number; growth: number; cogs: number; wacc: number; g: number; value: number; upside: number }[] | null
-  multiples: Grid2; subs?: Grid2
+  multiples: Grid2 | null; subs?: Grid2
   peers: { cols: string[]; fs: string[]; rows: Row[]; implied: Implied[]; note: string; sources: { name: string; url: string | null; note: string }[] } | null
   checks: Check[]; chain: Link[]; limits: string[]; warnings: string[]; levers: Lever[]
+  auto?: boolean; reason?: string | null; caveats?: string[]; place?: { below: number; middle: number; n: number } | null
 }
 
 /** The published model carries everything that does not change with the reader's assumptions as well. */
@@ -36,7 +38,7 @@ export type Published = Model & {
   reported: Grid2[]; reported_basis: string; segment_source: string | null
   flags: { items: { year: number; area: string; severity: string; text: string }[]; text: string } | null
   files: Record<string, string | null>; price_date: string | null
-  market: { meta?: { fifty_two_week_high?: number; fifty_two_week_low?: number }; prices?: Prices }
+  market: { meta?: { fifty_two_week_high?: number | null; fifty_two_week_low?: number | null }; prices?: Prices; source?: string }
   content: { headline?: string; subtitle?: string; sector?: string; short_name?: string; thesis?: { title: string; text: string }[]
     risks_upside?: string[]; risks_downside?: string[]; monitorables?: string[]; error?: string }
 }
@@ -53,6 +55,10 @@ export type Story = {
   field: { growth: number[]; capital: number[]; values: number[][] }
 }
 export type Landing = { story: Story; companies: { id: string; name: string; price: number; value: number; method: string; cover: string | null }[]; reader: { matched: number; total: number } }
+
+/** One company in the list of all of them. `need` is the yearly growth, for ten years, that would make the price fair. */
+export type Row1 = { id: string; sym: string; name: string; ind: string | null; kind: string | null; price: number | null; value: number | null; mcap: number | null; need: number | null }
+export type Universe = { rows: Row1[]; date: string | null; full: string[]; middle: number | null }
 
 export type Extraction = {
   years: number[]; unit: string; pages: Record<string, string[]>
@@ -75,6 +81,7 @@ async function j<T>(r: Response): Promise<T> {
 }
 
 export const api = {
+  universe: () => fetch('/api/universe').then(j<{ cols: string[]; rows: unknown[][]; date: string | null; full: string[]; middle: number | null }>).then((u): Universe => ({ ...u, rows: u.rows.map((r) => Object.fromEntries(u.cols.map((c, i) => [c, r[i]])) as Row1) })),
   companies: () => fetch('/api/companies').then(j<CompanyListItem[]>),
   company: (id: string) => fetch(`/api/companies/${id}`).then(j<Published>),
   run: (id: string, c: Case, signal?: AbortSignal) =>
@@ -95,13 +102,14 @@ const loc = (x: number, d: number) => x.toLocaleString('en-IN', { minimumFractio
 
 export const fmt = {
   pct: (x: number | null | undefined, d = 1) => (x == null || Number.isNaN(x) ? '–' : minus(`${(x * 100).toFixed(d)}%`)),
-  pp: (x: number, d = 1) => (Math.abs(x) < 1e-9 ? 'as ours' : `${x > 0 ? '+' : '\u2212'}${Math.abs(x * 100).toFixed(d)} pts`),
-  inr: (x: number | null | undefined, d = 0) => (x == null ? '–' : `${x < 0 ? '\u2212' : ''}₹${loc(Math.abs(x), d)}`),
+  pp: (x: number, d = 1) => (Math.abs(x) < 1e-9 ? 'as set' : `${x > 0 ? '+' : '\u2212'}${Math.abs(x * 100).toFixed(d)} pts`),
+  /** Rupees a share: whole ones from ₹100 up, with paise below that. */
+  inr: (x: number | null | undefined, d = x != null && x !== 0 && Math.abs(x) < 100 ? 2 : 0) => (x == null ? '–' : `${x < 0 ? '\u2212' : ''}₹${loc(Math.abs(x), d)}`),
   /** Prices keep their paise when they have any. */
   price: (x: number | null | undefined) => (x == null ? '–' : `₹${loc(x, Number.isInteger(x) ? 0 : 2)}`),
   num: (x: number | null | undefined, d = 0) => (x == null ? '–' : minus(loc(Math.abs(x) < 0.5 * 10 ** -d ? 0 : x, d))),
   date: (s: string) => new Date(`${s}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
-  rating: (r: string) => r.charAt(0) + r.slice(1).toLowerCase(),
+  rating: (r: string | null | undefined) => (r ? r.charAt(0) + r.slice(1).toLowerCase() : ''),
   /** Format codes shared with the server: n0 p1 x2 d0 r0 y0 pp. */
   by: (f: string | undefined, x: number | null | undefined): string => {
     if (x == null) return '–'

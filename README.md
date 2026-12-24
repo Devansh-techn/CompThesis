@@ -1,9 +1,13 @@
 # CompThesis
 
-Equity research for Indian listed companies: annual reports in, an auditable financial model and valuation out, with
-a formula-driven Excel workbook, a PDF research report and a web app on top.
+Equity research for Indian listed companies: filings in, an auditable financial model and valuation out, with a
+formula-driven Excel workbook, a PDF research report and a web app on top. Live at <https://comp-thesis.vercel.app>.
 
-![The landing page: a reader puts their own price on Asian Paints](docs/screenshot.png)
+![The front page: anyone can name a price, few can show the working](docs/screenshot.png)
+
+**Every company on the NSE's main board opens** (2,663 on 23 December 2026), with its own filings, and a model where the filings
+allow one. Those models are built by one fixed set of rules, nobody has reviewed them, and they carry no rating.
+[How the rules work](docs/METHODOLOGY.md#every-company-by-rule-v017). Three companies have been researched by hand:
 
 | Company | Method | Price (22 Dec 2026) | Fair value | Rating |
 |---|---|---|---|---|
@@ -26,7 +30,7 @@ for example, looks cheap against peer banks on P/B and P/E; its report sets out 
 ```bash
 pip install -r requirements.txt    # Python 3.10+
 python -m compthesis run examples/demo_company.json --out out
-python -m pytest tests -q          # 93 tests; those needing LibreOffice or the source PDFs skip if absent
+python -m pytest tests -q          # 138 tests; those needing LibreOffice or the source PDFs skip if absent
 ```
 
 Research report (full PDF + one-page summary), built from the same engine run as the workbook:
@@ -60,12 +64,8 @@ uvicorn api.app:app --port 8000          # serves the API and the built dashboar
 cd web && npm install && npm run dev      # http://localhost:5173
 ```
 
-**Before the sign-in** there is one public page, the landing page. Its first screen is one price scale, edge to edge
-(`web/src/Opening.tsx`): the headline ends at the price it names, a visitor drags a line to the price they would pay for
-Asian Paints, and a sheet of ledger paper slides in as far as our value. They then scroll through the working: figures leave the annual report, become a forecast, cash flows, today's
-money and finally one share held against the price. Below it, a map of 289 model runs shows what someone would have to
-believe for the price to be fair. Every figure comes from `compthesis/landing.py`, which runs the same engine.
-With reduced motion switched on, the same story is shown as still pictures.
+**The front page** is one screen of words and one button (`web/src/Words.tsx`). It names no company and no price. The first
+sentence stays hollow, the second fills in until it is solid.
 
 **Accounts** use Supabase Auth (email and password, Google when it is switched on, password reset). Passwords go from the
 browser to Supabase and never reach this server, which checks the token and keeps it in an HttpOnly cookie
@@ -76,8 +76,8 @@ fails if a new one is neither. Set `SUPABASE_URL` and
 
 The site is laid out as the chain of models, in the order they run, and every one of them is live:
 
-* **Home:** every company's value as a share of its price, then each model's question and today's answer for the company you pick.
-* **Models:** what each model does, its formula, what goes in, where it stops, and what it says for each company.
+* **Companies:** a search box for all of them, the three researched by hand, then the whole list by size, industry, value or the growth its price needs.
+* **Models:** what each model does, its formula, what goes in, where it stops, and the rules used when nobody has studied a company. One run, from filing to value, plays as you scroll.
 * **Company workspace**, one tab per group of models:
 
   | Tab | Shows | You can change |
@@ -92,15 +92,17 @@ The site is laid out as the chain of models, in the order they run, and every on
   | Peers | Rivals' multiples and the value they imply | |
   | Checks | Every model check, how the rating is set, what the model leaves out | |
 
-  Figures in blue are inputs, as in the workbook. Changing one re-runs every model through the same Python engine, and the
+  Underlined figures are inputs, and turn coral once changed. Changing one re-runs every model through the same Python engine, and the
   change follows you across the tabs until you undo it. Nothing is saved.
 * **Read a filing:** upload a statements PDF or full annual report; see every extracted line with its page and
   label, and the 13 internal checks.
 
-Design: the colours come from an accountant's ledger pad: green cloth, pale green paper for forecast years, black figures, red for minus, and blue for whatever the reader changes, as in the Excel model. Every colour is in `web/src/theme.css` (the PDF reports take theirs from `compthesis/report_charts.py`); charts and motion are hand-written SVG (`web/src/charts.tsx`, `rule.tsx`, `Opening.tsx`, `StoryStage.tsx`, `Field.tsx`, `motion.ts`); fonts
+Design: three colours. Ivory for the ground, deep teal for words, panels and data, and coral for one job only: what the
+reader does (the main button, a slider's handle, a changed figure). Every colour is in `web/src/theme.css`; the PDF reports take theirs from
+`compthesis/report_charts.py`. Charts and motion are hand-written SVG (`charts.tsx`, `rule.tsx`, `StoryStage.tsx`, `Field.tsx`). The fonts
 (Tiro Devanagari Hindi, Anek Latin) are bundled, so the page loads nothing from other sites.
 
-API: `GET /api/companies`, `GET /api/companies/{id}` (every model for one company), `POST /api/companies/{id}/case` with
+API: `GET /api/universe` (one row a company), `GET /api/companies` (the ones researched by hand), `GET /api/companies/{id}` (every model for one company; ids are NSE symbols in small letters, such as `tcs`), `POST /api/companies/{id}/case` with
 `{"levers": {}, "drivers": {}, "inputs": {}}` (the same models with your assumptions; refused with a reason if they make no sense),
 `GET /api/companies/{id}/files/{model|report|onepager|cover}`, `GET /api/companies/{id}/commentary` (local AI), `POST /api/extract`.
 All of it comes from `compthesis/workspace.py`, which only arranges what the engine computes.
@@ -115,11 +117,28 @@ To check a change the way Vercel will build it: `npx vercel build`.
 `Dockerfile` and `render.yaml` do the same as one container on Render or anywhere else (`COMPTHESIS_PUBLIC=1`).
 
 After changing anything in `web/`, run `cd web && npm run build` and commit `public/` and `api/page.html`. After changing the
-design, the colours or a published price, retake the pictures first: `python web/scripts/shots.py`.
+front page or the colours, retake the link picture first: `python web/scripts/shots.py`.
 
 For accounts, create a Supabase project, set `SUPABASE_URL` and `SUPABASE_KEY` (the publishable key) on the host, and in
 Supabase > Authentication > URL Configuration set the site's address as Site URL and as a redirect URL. Supabase's built-in
 email sender is for testing only; connect your own SMTP before opening sign-up to others.
+
+## Every company (built by rule)
+
+`data/universe/` holds what each company filed with the NSE, line by line in the exchange's own form, with prices, share counts and
+dividends: 64 small compressed files and an index. `compthesis/filings.py` maps the forms (Ind AS companies, banks, NBFCs, general and life
+insurers) to standard lines, `auto.py` sets every assumption by rule and writes down why, `equity.py` values lenders and insurers on net worth, and
+`universe.py` puts the result in the shape the website and the workbook use. Industrial companies go through the same engine as Asian Paints,
+and their Excel model is written when someone asks for it.
+
+To move everything to a later day (about an hour the first time, all from the exchange's public files):
+
+```bash
+COMPTHESIS_DAY=2026-12-23 python -m tools.universe
+```
+
+Not covered: companies listed only on the BSE, the NSE's board for small companies, and trusts. A company that joined the
+main board after its last yearly results opens with its price and gets a model once it files a year there.
 
 ## Banks (residual-income engine)
 
@@ -194,6 +213,8 @@ See `compthesis/schema.py` for the item list and sign conventions. Rules enforce
 | `compthesis/forecast.py` | three-statement forecast, default drivers |
 | `compthesis/valuation.py` | WACC, FCFF DCF, terminal value, sensitivity, scenarios, rating |
 | `compthesis/excel.py` | live-formula workbook export |
+| `compthesis/filings.py`, `auto.py`, `equity.py`, `universe.py` | every NSE company: forms, rules, lender engine, payloads |
+| `tools/universe/` | downloads the exchange's files and rebuilds `data/universe/` |
 | `tests/` | hand-checkable unit tests + Excel-vs-Python reconciliation |
 | `docs/METHODOLOGY.md` | every formula and convention |
 
@@ -213,5 +234,5 @@ LibreOffice and asserts it equals the Python engine to 1e-9.
 equity research report and one-pager, second company (Pidilite), annual-report extraction, web app, analyst flags
 with optional local-AI wording, bank engine (HDFC Bank) with Excel workbook, report and one-pager.)
 
-Tuning the local-model prompt on your Ollama model, NBFCs and insurers, full models for peers,
-OCR for scanned reports, saving what-if cases from the web app.
+Tuning the local-model prompt on your Ollama model, a workbook for lenders modelled by rule, OCR for scanned reports,
+saving what-if cases from the web app.

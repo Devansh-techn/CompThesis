@@ -1,7 +1,7 @@
 # What the hosted app runs on. For development, install requirements.txt instead.
 [project]
 name = "compthesis"
-version = "0.16.0"
+version = "0.17.0"
 description = "Equity valuation for Indian listed companies, from the annual report to one share"
 requires-python = ">=3.12"
 dependencies = [

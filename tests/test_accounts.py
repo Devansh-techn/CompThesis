@@ -34,8 +34,8 @@ def wall(monkeypatch):
     return TestClient(app), good, asked
 
 
-CLOSED = [("GET", "/api/companies/pidilite/files/model"), ("GET", "/api/companies/pidilite/files/report"), ("GET", "/api/companies/pidilite/commentary"), ("POST", "/api/extract")]
-OPEN = {"/api/health", "/api/session", "/api/landing", "/api/landing/covers/{cid}", "/api/companies", "/api/companies/{cid}", "/api/companies/{cid}/case"}
+CLOSED = [("GET", "/api/companies/pidilite/files/model"), ("GET", "/api/companies/pidilite/files/report"), ("GET", "/api/companies/tcs/files/model"), ("GET", "/api/companies/pidilite/commentary"), ("POST", "/api/extract")]
+OPEN = {"/api/health", "/api/session", "/api/landing", "/api/landing/covers/{cid}", "/api/companies", "/api/universe", "/api/companies/{cid}", "/api/companies/{cid}/case"}
 
 
 def test_every_route_is_either_listed_open_or_guarded():
