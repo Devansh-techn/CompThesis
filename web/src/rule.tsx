@@ -11,12 +11,13 @@ export function Hatch({ id, color, gap = 5, weight = 1 }: { id: string; color: s
   )
 }
 
-export function Key({ items }: { items: ['solid' | 'hatch' | 'line' | 'dash', string][] }) {
+export function Key({ items }: { items: ['solid' | 'pale' | 'hatch' | 'line' | 'dash', string][] }) {
   const id = useId()
   return (
     <div className="key">{items.map(([k, lab]) => (
       <span key={lab}><svg viewBox="0 0 28 12" aria-hidden="true"><defs><Hatch id={id + k} color="currentColor" gap={4} weight={0.6} /></defs>
         {k === 'solid' && <rect width="28" height="12" fill="var(--data)" />}
+        {k === 'pale' && <rect width="28" height="12" fill="var(--data-2)" />}
         {k === 'hatch' && <rect x="0.5" y="0.5" width="27" height="11" fill={`url(#${id + k})`} stroke="currentColor" strokeWidth="1" />}
         {k === 'line' && <path d="M1 2v8M27 2v8M1 6h26" stroke="currentColor" strokeWidth="1.5" fill="none" />}
         {k === 'dash' && <path d="M0 6h28" stroke="currentColor" strokeWidth="2" strokeDasharray="5 4" />}

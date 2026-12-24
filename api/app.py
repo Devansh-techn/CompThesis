@@ -34,7 +34,7 @@ FRONT = "asian_paints"                             # the company the landing pag
 SHARED = {"/", "/api/landing", "/api/companies", "/api/universe"}   # and each company's own page, added below
 MEMBERS = [Depends(accounts.signed_in)]            # files and uploads need an account; looking around does not
 
-app = FastAPI(title="CompThesis API", version="0.17")
+app = FastAPI(title="CompThesis API", version="0.18")
 app.add_middleware(GZipMiddleware, minimum_size=2000)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
@@ -218,7 +218,7 @@ def every_company() -> Dict:
             r = _workspace(cid)["result"]
             ours[cid] = {"id": cid, "value": r["value"], "price": r["price"], "need": None}
     rows = [[{**r, **ours.get(universe.FULL.get(r["id"], ""), {})}.get(k) for k in keep] for r in universe.index()]
-    return {"cols": keep, "rows": rows, "date": universe.price_date(), "full": list(ours), "middle": universe.middle()}
+    return {"cols": keep, "rows": rows, "date": universe.price_date(), "full": list(ours), "middle": universe.middle(), "models": sum(r["engine"] != "none" for r in universe.index())}
 
 
 class CaseBody(BaseModel):

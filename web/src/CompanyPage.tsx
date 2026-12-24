@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, fmt, NO_CASE, type Case, type CompanyListItem, type Driver, type Lever, type Link, type Model, type Published, type Tab } from './api'
 import { PriceLine, Ranges, YearBars, YearLine } from './charts'
+import { Health, Minute, Outlook, SaleBox, Stairs } from './Glance'
 import { MODELS } from './models'
 import { CoverageRule, Key, ValueRule } from './rule'
 import { Bridge, Chain, Checks, Docs, DriverTable, Heat, Inputs, Lines, Needs, Section, Slider, Table, Thesis, Trace, useTween, Verdict } from './ui'
@@ -75,12 +76,13 @@ function Analysis({ pub, m, localAi }: P & { localAi: boolean }) {
   )
 }
 
-function Forecast({ pub, m, setDriver }: P) {
+function Forecast({ pub, m, mine, setDriver }: P) {
   const [open, setOpen] = useState(false)
   const hist = fys(m.years.slice(0, m.n_hist)), years = fys(m.years.slice(m.n_hist))
   const reasons = <button className="btn" aria-pressed={open} onClick={() => setOpen(!open)}>{open ? 'Hide every reason' : 'Show every reason'}</button>
   return (
     <>
+      <Outlook m={m} ours={pub} mine={mine} auto={pub.auto} />
       <ModelSection link={link(m, 'forecast')} note={<><p><b className="blue">Underlined figures</b> are yours to change. Every statement and the value run again when you do. {pub.auto ? 'The rule’s figure' : 'Our figure'} shows when you point at a changed one.</p>{reasons}</>}>
         {m.drivers.map((g) => <div key={g.title}><h3>{g.title}</h3><DriverTable rows={g.rows} hist={hist} years={years} onSet={setDriver} open={open} /></div>)}
       </ModelSection>
@@ -206,17 +208,22 @@ function ChecksTab({ pub, m, mine }: P) {
 
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
 function Overview({ pub, m, mine, name, id }: P & { id: string }) {
-  const c = pub.content, auto = pub.auto, p = m.place, last = pub.years[pub.n_hist - 1]
+  const c = pub.content, auto = pub.auto, p = m.place, g = pub.glance, r = m.result, needs = m.needs.filter((x) => !(m.sale && x.f === 'x0'))
   return (
     <>
+      {g && <Minute g={g} name={name} />}
+      {g?.hundred && <Stairs h={g.hundred} />}
+      {!!g?.health.length && <Health items={g.health} />}
+      {!auto && !!c.thesis?.length && <Section id="thesis" title="Why we say so" note={mine ? 'Written for our own figures. It does not follow your changes.' : undefined}><Thesis headline={c.headline} points={c.thesis} /></Section>}
+      {needs.length > 0 && <Section id="needs" title="What the price needs" note={`The model run backwards. Change one assumption until ${whose(mine, auto)} value equals the price, and this is where it lands.`}>
+        {auto && !mine && c.headline && <p className="lead">{c.headline}</p>}<Needs items={needs} /></Section>}
+      {m.sale && r.value != null && r.price != null && <SaleBox key={mine ? 'mine' : 'ours'} s={m.sale} price={r.price} value={r.value} mine={mine} auto={auto} />}
+      {m.chain.length > 0 && <Section id="chain" title={r.value == null ? 'How the model runs' : `How ${mine ? 'you' : auto ? 'the rules' : 'we'} get to ${fmt.inr(r.value)}`} note={`${COUNT[m.chain.length] ?? m.chain.length} models, each feeding the next. Open any of them to see the working and change it.`}><Chain links={m.chain} id={id} /></Section>}
       {auto && (m.engine !== 'none' || !!m.caveats?.length) && <Section id="read-first" title="Before you rely on it" note={<><a href="#/models/rules">What the rules are</a></>}>
         <p className="lead">{m.engine === 'none' ? 'Rules read these filings. Nobody has reviewed them.' : 'Rules built this model from the company’s filings. Nobody has reviewed it, so it carries no rating.'}</p>
         {!!m.caveats?.length && <ul className="risks">{m.caveats.map((x) => <li key={x}>{x}</li>)}</ul>}
-        {p && m.result.value != null && <p className="body">The rules find {fmt.pct(m.result.value / m.result.price!, 0)} of the price here, and {fmt.pct(p.middle, 0)} for the company in the middle. {p.below >= 0.5 ? `That is more than for ${fmt.pct(p.below, 0)}` : `That is less than for ${fmt.pct(1 - p.below, 0)}`} of the {fmt.num(p.n)} companies they can value.</p>}
+        {p && r.value != null && <p className="body">The rules find {fmt.pct(r.value / r.price!, 0)} of the price here, and {fmt.pct(p.middle, 0)} for the company in the middle. {p.below >= 0.5 ? `That is more than for ${fmt.pct(p.below, 0)}` : `That is less than for ${fmt.pct(1 - p.below, 0)}`} of the {fmt.num(p.n)} companies they can value.</p>}
       </Section>}
-      {m.chain.length > 0 && <Section id="chain" title={m.result.value == null ? 'How the model runs' : `How ${mine ? 'you' : auto ? 'the rules' : 'we'} get to ${fmt.inr(m.result.value)}`} note={`${COUNT[m.chain.length] ?? m.chain.length} models, each feeding the next. Open any of them to see the working and change it.`}><Chain links={m.chain} id={id} /></Section>}
-      {!!c.thesis?.length && <Section id="thesis" title={auto ? 'What the filings say' : 'Why we say so'} note={auto ? (last ? `Worked out from the filings up to FY${last % 100}.` : undefined) : mine ? 'Written for our own figures. It does not follow your changes.' : undefined}><Thesis headline={auto && mine ? undefined : c.headline} points={c.thesis} /></Section>}
-      {m.needs.length > 0 && <Section id="needs" title="What the price needs" note={`The model run backwards. Change one assumption until ${whose(mine, auto)} value equals the price, and this is where it lands.`}><Needs items={m.needs} /></Section>}
       {!auto && <Section id="risks" title="What could prove us wrong">
         <div className="two"><div><h3>The shares could be worth more</h3><ul className="risks">{c.risks_upside?.map((x) => <li key={x}>{x}</li>)}</ul></div>
           <div><h3>They could be worth less</h3><ul className="risks">{c.risks_downside?.map((x) => <li key={x}>{x}</li>)}</ul></div></div>
@@ -293,7 +300,7 @@ export function CompanyPage({ id, tab, co, top, localAi }: { id: string; tab: Ta
         {top}
         <div className="title">
           <div><h1>{name}</h1>{tab === 'overview' && <p className="sub">{co.subtitle ?? (auto ? `${co.ticker}${co.sector ? `, ${co.sector}` : ''}` : '')}</p>}</div>
-          {full ? drawn && <Verdict rating={rating} upside={upside!} mine={mine} auto={auto} /> : drawn ? <p className="gist"><span className="num">{fmt.inr(value)}</span> {mine ? 'your value' : auto ? 'by rule' : 'our value'}, against <span className="num">{fmt.price(price)}</span></p> : price != null && <p className="gist"><span className="num">{fmt.price(price)}</span> price</p>}
+          {full ? drawn && <Verdict rating={rating} upside={upside!} mine={mine} auto={auto} warned={tab === 'overview' && !!pub} /> : drawn ? <p className="gist"><span className="num">{fmt.inr(value)}</span> {mine ? 'your value' : auto ? 'by rule' : 'our value'}, against <span className="num">{fmt.price(price)}</span></p> : price != null && <p className="gist"><span className="num">{fmt.price(price)}</span> price</p>}
         </div>
         {!drawn ? full && (m || co.price == null ? <NoValue price={price} reason={m?.reason ?? pub?.reason} date={co.price_date} /> : <div style={{ height: 180 }} />)
           : full ? <ValueRule price={price} value={value} model={pub?.result.value ?? co.value ?? value} auto={auto} low={r?.low ?? co.low} high={r?.high ?? co.high} rangeLabel={r?.low != null || co.low != null ? `${r?.range_label ?? co.range_label} ${fmt.inr(r?.low ?? co.low)} to ${fmt.inr(r?.high ?? co.high)}` : ''} wkLow={mk?.fifty_two_week_low} wkHigh={mk?.fifty_two_week_high} />

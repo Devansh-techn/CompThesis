@@ -21,7 +21,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from . import analytics as an
+from . import analytics as an, glance as gl
 from .commentary import flags as find_flags, summary as flag_summary, to_dict as flags_to_dict
 from .comps import implied_values, load_peers, medians, peer_rows, ranges, subject_row
 from .excel import DRIVER_META, MODEL_LAYOUT
@@ -391,6 +391,9 @@ def fcff_workspace(base: str, case: Optional[Case] = None, static: bool = True, 
     needs = [{"v": _r(v), "f": f, "what": w, "against": a} for v, f, w, a in (
         (i_w, "p1", "cost of capital", f"The model uses {_pct(res.wacc)}"), (i_g, "p1", "growth for ever", f"The model uses {_pct(res.terminal_growth)}"),
         (i_c, "p0", "revenue growth a year, for ten years", "Only one year is on file" if hist_cagr is None else f"{'The last year grew' if H == 2 else f'The last {H - 1} years averaged'} {_pct(hist_cagr, 0)}")) if v is not None]
+    sold = gl.sale_firm(res, vi, years[H - 1], r["ebit"][H - 1] * (1 - drivers["tax_rate"][0]))
+    if (extra := gl.need_line(sold)):
+        needs.append(extra)
     op = an.operating_grid(p.hist, drivers, vi, wd)
     grids = [{"id": "wacc_g", "title": "Growth for ever and the cost of capital", "corner": "Growth for ever, by cost of capital", "cf": "p1", "rf": "p1",
               "cols": res.sensitivity_waccs, "rows": res.sensitivity_gs, "grid": res.sensitivity}]
@@ -464,6 +467,7 @@ def fcff_workspace(base: str, case: Optional[Case] = None, static: bool = True, 
         "charts": [{"title": "Revenue", "kind": "bars", "vals": [_r(x) for x in r["revenue"]], "f": "n0"}, {"title": "EBITDA margin", "kind": "line", "vals": [_r(x) for x in rat["ebitda_margin"]], "f": "p1"},
                    {"title": "Return on capital employed", "kind": "line", "vals": [_r(x) for x in rat["roce"]], "f": "p1"},
                    {"title": "Free cash flow", "kind": "bars", "vals": [_r(r["cfo"][i] - r["capex"][i]) for i in range(fin.n)], "f": "n0"}],
+        "sale": sold, "outlook": gl.outlook(years, H, [("Sales", r["revenue"]), ("Operating profit", r["ebitda"]), ("Net profit", r["net_income"])]),
         "coc": _lines(coc), "schedule": schedule, "terminal": _lines(terminal), "bridge": [{"label": x[0], "v": _r(x[1], 1), "total": len(x) > 2} for x in bridge],
         "flows": {"years": flow_years, "vals": [_r(x) for x in flows], "pv": [_r(x) for x in pvs], "n_solid": fin.n_forecast},
         "inputs": inputs, "fixed": _lines(fixed, note=True), "needs": needs, "grids": grids, "scenarios": scenarios, "multiples": mult, "peers": peers, "checks": checks,
@@ -488,7 +492,9 @@ def fcff_workspace(base: str, case: Optional[Case] = None, static: bool = True, 
         fl = find_flags(fin)
         out.update({"reported": _reported_tables(p.reported.years, p.reported.data, lambda y, s: p.reported.sources[y].get(s) or p.reported.sources[y].get("all", ""), feeds) if p.reported else [],
                     "reported_basis": p.reported.basis if p.reported else "", "flags": {"items": flags_to_dict(fl), "text": flag_summary(fl, p.company)},
-                    "segment_source": _split_url(seg.source)[0] if seg else None})
+                    "segment_source": _split_url(seg.source)[0] if seg else None,
+                    "glance": gl.glance("ordinary", gl.project_rows(p), cost=run_dcf(forecast(p.hist, p.drivers), pub).wacc,
+                                        mix=[(nm, h.get(years[H - 1], 0.0)) for nm, h in seg.history.items()] if seg else None) if p.reported else None})
     return out
 
 
@@ -627,6 +633,10 @@ def bank_workspace(base: str, case: Optional[Case] = None, static: bool = True, 
              ("Less dividends paid since", -vi.dividends_since_valuation_date, "r2", vn.get("dividends_since_valuation_date", "")), ("Plus subsidiaries, a share", res.subsidiaries_value / vi.shares, "r2", "")]
     needs = [{"v": _r(v), "f": fm, "what": w, "against": a} for v, fm, w, a in (
         (i_roe, "p1", "return on equity, long run", f"The model uses {_pct(vi.long_run_roe)}; {cols[H - 1]} was {_pct(der['roe'][-1])}"), (i_ke, "p1", "cost of equity", f"The model uses {_pct(ke)}")) if v is not None]
+    sold = gl.sale_equity(res.years[-1], f["dividends"], f["pat"][-1], ke, res.value_per_share, vi.shares, vi.roll_forward_years, vi.dividends_since_valuation_date,
+                          res.subsidiaries_value / vi.shares, res.price, der["pat"][-1])
+    if (extra := gl.need_line(sold)):
+        needs.append(extra)
     grid = {"id": "ke_roe", "title": "Long-run return and the cost of equity", "corner": "Return on equity, by cost of equity", "cf": "p1", "rf": "p1", "cols": [_r(x) for x in sens["ke"]],
             "rows": [_r(x) for x in sens["roe_lr"]], "grid": [[_r(x, 2) for x in row] for row in sens["grid"]]}
     low, high = grid["grid"][2][4], grid["grid"][2][0]
@@ -674,6 +684,7 @@ def bank_workspace(base: str, case: Optional[Case] = None, static: bool = True, 
         "statements": statements, "drivers": groups, "segments": None, "ratios": ratio_tables,
         "charts": [{"title": "Net profit", "kind": "bars", "vals": [_r(x) for x in der["pat"] + f["pat"]], "f": "n0"}, {"title": "Return on equity", "kind": "line", "vals": [_r(x) for x in der["roe"] + f["roe"]], "f": "p1"},
                    {"title": "Net interest margin", "kind": "line", "vals": [_r(x) for x in der["nim"] + f["nim"]], "f": "p2"}, {"title": "Loans to deposits", "kind": "line", "vals": [_r(x) for x in der["cd_ratio"] + f["cd_ratio"]], "f": "p1"}],
+        "sale": sold, "outlook": gl.outlook(years, H, [("Loans", B["advances"] + f["advances"]), ("Net profit", der["pat"] + f["pat"]), ("Net worth", eq)]),
         "coc": _lines(coc), "schedule": schedule, "terminal": _lines(terminal), "bridge": [{"label": x[0], "v": _r(x[1], 1), "total": len(x) > 2} for x in bridge],
         "flows": None, "inputs": inputs, "fixed": _lines(fixed, note=True), "needs": needs, "grids": [grid], "scenarios": None,
         "multiples": {"title": "What you pay, and what our value implies", "cols": ["At the price", "At our value"], "fc": None, "rows": [
@@ -690,7 +701,8 @@ def bank_workspace(base: str, case: Optional[Case] = None, static: bool = True, 
     }
     if static:
         data = {int(y): {s: kv for s, kv in v.items() if isinstance(kv, dict)} for y, v in rep.items()}
-        out.update({"reported": _reported_tables(h.years, data, lambda y, s: rep[str(y)].get("source", ""), {}), "reported_basis": "Standalone accounts, Indian GAAP, ₹ crore", "flags": None, "segment_source": None})
+        out.update({"reported": _reported_tables(h.years, data, lambda y, s: rep[str(y)].get("source", ""), {}), "reported_basis": "Standalone accounts, Indian GAAP, ₹ crore", "flags": None, "segment_source": None,
+                    "glance": gl.glance("bank", gl.bank_rows(h), cost=vi0.risk_free_rate + vi0.beta * vi0.equity_risk_premium)})
     return out
 
 

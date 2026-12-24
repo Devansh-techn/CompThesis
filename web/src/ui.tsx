@@ -159,11 +159,12 @@ export function Docs({ files, asof, auto }: { files: Record<string, string | nul
   )
 }
 
-export function Verdict({ rating, upside, mine, auto }: { rating: string | null; upside: number; mine: boolean; auto?: boolean }) {
+export function Verdict({ rating, upside, mine, auto, warned }: { rating: string | null; upside: number; mine: boolean; auto?: boolean; warned?: boolean }) {
   return (
     <div className="verdict">
       <strong className={`num rate-${rating}`}>{rating ? fmt.rating(rating) : 'Not rated'}</strong>
       <span>{mine ? 'Your' : auto ? 'The rules’' : 'Our'} value is {fmt.pct(Math.abs(upside))} {upside < 0 ? 'below' : 'above'} the price</span>
+      {auto && warned && <button onClick={() => document.getElementById('read-first')?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth' })}>Built by rule and not reviewed. What to know first</button>}
     </div>
   )
 }

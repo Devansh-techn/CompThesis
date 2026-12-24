@@ -183,3 +183,47 @@ Dividends follow the last twelve months, raised where net worth would otherwise 
 **What it is not.** The rules do not read. They give the company in the middle of the list well under its market price, so the page always shows
 where a company stands among the others, not only against its own price. There is no Buy or Sell on any of them, in the page or in the workbook.
 
+## The company in one minute (v0.18)
+
+`compthesis/glance.py` puts every company, hand-made or by rule, into one common row a year and works the same four things out of it. All of them come
+from reported figures. None is set by hand, and none changes the valuation.
+
+**Four small charts.** Sales, net profit, cash left after new plants (cash from operations less capital spending), and debt against cash and investments.
+A lender shows loans against deposits, net profit, net worth and return on average net worth instead. Older filings without a usable balance sheet still give
+sales and profit; a yearly profit there is used only when it agrees with another line of the same filing, because some were typed wrong.
+
+**Where each ₹100 goes.** All income of the year is 100: sales plus other income plus the share of associates' profit. Costs, interest, one-off charges and tax
+are shares of it, and what is left is net profit. A credit (a tax refund, say) is counted as income, so no share is negative. The year beside it is the first one
+whose lines are split the same way.
+
+**Health checks.** Each is a yes or a no with one fixed rule, compared at the precision that is printed.
+
+| Question | Passes when |
+|---|---|
+| Has it made a profit every year? | No year on file shows a loss |
+| Does it keep more of each sale than it used to? | EBITDA margin is at least the average of the years before |
+| Does its money earn more than investors ask for? | Operating profit after 25.17% tax ÷ (equity + debt) is at least the model's cost of capital |
+| Does profit turn into cash? | Cash from operations ÷ net profit, all years added up, is at least 1 |
+| Does the business pay for its own growth? | Cash from operations covers capital spending, all years added up |
+| Can it pay its interest with ease? | Operating profit is at least 3 times interest |
+| Could it clear its debt in a few years? | Debt and leases less cash and investments are at most 3 years of EBITDA |
+| Can it meet the next year's bills? | Current assets are at least current liabilities |
+| *Lenders:* Does it earn more than its owners ask for? | Return on average net worth is at least the model's cost of equity |
+| Is that return better than it used to be? | It is at least the average of the years before |
+| Do running costs eat less of its income than before? | Running costs ÷ income after interest are at most the average before |
+| Is it setting aside less for bad loans? | Provisions ÷ loans are at most the average before |
+| Are few of its loans bad? | Net bad loans are at most 1% of loans (banks that file them) |
+| Is its cushion as thick as before? | Net worth ÷ total assets is at least the average before |
+| *General insurers:* Do premiums cover claims and costs? | Claims, commission and running costs are at most the premium earned |
+
+The answers are **not** added into a score. The questions do not weigh the same, and a total would hide which ones failed. A question whose figures were not
+filed is left out.
+
+**Sold in ten years.** The models never sell: they run on for ever. Many published valuations end with a sale at a multiple instead, and that one number often
+decides the answer. For a sale at N times profit in year ten,
+
+value of a share = worth today of the cash until then + N × (worth today of one times that year's profit)
+
+both per share and after debt. Profit is operating profit after tax for a business (a multiple of the whole firm) and net profit for a lender. Reading the same
+line backwards gives two multiples shown beside it: the one our own model amounts to, and the one today's price needs. For Asian Paints they are about 13 and 56,
+and with everything else held, that difference is the whole distance between our value and the price.

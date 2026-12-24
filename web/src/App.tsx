@@ -9,7 +9,7 @@ import { Finder, useUniverse } from './Finder'
 import { Home } from './Home'
 import { Chevron } from './icons'
 import { ModelsPage } from './ModelsPage'
-import { Words } from './Words'
+import { Landing } from './Landing'
 import type { Tab } from './api'
 
 type View = { kind: 'home' } | { kind: 'company'; id: string; tab: Tab } | { kind: 'models'; at?: string } | { kind: 'extract' } | { kind: 'account'; mode: Mode }
@@ -98,7 +98,7 @@ function Pages({ features }: { features: Features | null }) {
 
   if (!acc.ready && (guarded || view.kind === 'account')) return <div className="cover wait" aria-busy="true"><div className="wrap" /></div>
   if (account) return <AccountPage key={account} mode={account} next={next.current} />
-  if (!inside) return <Words />
+  if (!inside) return <Landing />
   return <Inside view={view} features={features} />
 }
 

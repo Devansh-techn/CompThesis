@@ -21,13 +21,16 @@ function best(all: Entry[], text: string, n = 8): Row1[] {
   return all.map((e, i) => ({ e, i, s: score(e) })).filter((x) => x.s < 9).sort((a, b) => a.s - b.s || a.i - b.i).slice(0, n).map((x) => x.e.r)
 }
 
-export function Finder({ big = false }: { big?: boolean }) {
+type FinderProps = { big?: boolean; prices?: boolean; hint?: string; button?: string; onOpen?: () => void }
+/** The search box. With a button, what was typed opens that company; an empty box goes in by the front door. */
+export function Finder({ big = false, prices = true, hint, button, onOpen }: FinderProps) {
   const [u, err] = useUniverse()
   const [text, setText] = useState(''), [open, setOpen] = useState(false), [at, setAt] = useState(0)
   const id = useId(), box = useRef<HTMLDivElement>(null)
   const all = useMemo(() => (u?.rows ?? []).map((r) => ({ r, sym: plain(r.sym).replace(/ /g, ''), name: plain(r.name) })), [u])
   const hits = useMemo(() => best(all, text), [all, text])
   useEffect(() => setAt(0), [text])
+  useEffect(() => { box.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }) }, [at])
   useEffect(() => {
     const shut = (e: Event) => { if (e.type === 'hashchange') { setText(''); setOpen(false) } else if (!box.current?.contains(e.target as Node)) setOpen(false) }
     addEventListener('pointerdown', shut); addEventListener('hashchange', shut)
@@ -36,7 +39,7 @@ export function Finder({ big = false }: { big?: boolean }) {
   const go = (r?: Row1) => { if (r) location.hash = `/company/${r.id}` }
   const key = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setOpen(true); setAt((i) => (hits.length ? (i + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length : 0)) }
-    else if (e.key === 'Enter') { e.preventDefault(); go(hits[at]) }
+    else if (e.key === 'Enter') { e.preventDefault(); if (text.trim()) go(hits[at]); else onOpen?.() }
     else if (e.key === 'Escape') { if (open && text) { setOpen(false) } else setText('') }
   }
   const show = open && !!text.trim()
@@ -44,10 +47,11 @@ export function Finder({ big = false }: { big?: boolean }) {
     <div className={`finder${big ? ' big' : ''}`} ref={box}>
       <Search />
       <input type="search" role="combobox" aria-label="Find a company" aria-expanded={show} aria-controls={`${id}-l`} aria-autocomplete="list" aria-activedescendant={show && hits[at] ? `${id}-${at}` : undefined}
-        placeholder={big ? 'Name or NSE symbol' : 'Find a company'} value={text} autoComplete="off" spellCheck={false} onChange={(e) => { setText(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)} onKeyDown={key} />
+        placeholder={hint ?? (big ? 'Name or NSE symbol' : 'Find a company')} value={text} autoComplete="off" spellCheck={false} onChange={(e) => { setText(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)} onKeyDown={key} />
+      {button && <button className="cta" type="button" onClick={() => { if (hits.length) go(hits[at]); else if (text.trim()) setOpen(true); else onOpen?.() }}>{button}</button>}
       {show && <div className="hits">
         <ul id={`${id}-l`} role="listbox" aria-label="Companies">{hits.map((r, i) => (
-          <li key={r.id} id={`${id}-${i}`} role="option" aria-selected={i === at}><a href={`#/company/${r.id}`} tabIndex={-1} onPointerMove={() => setAt(i)}><span>{r.name}<small>{r.sym}{r.ind ? `, ${r.ind}` : ''}</small></span><span className="num">{r.price == null ? '' : fmt.price(r.price)}</span></a></li>))}</ul>
+          <li key={r.id} id={`${id}-${i}`} role="option" aria-selected={i === at}><a href={`#/company/${r.id}`} tabIndex={-1} onPointerMove={() => setAt(i)}><span>{r.name}<small>{r.sym}{r.ind ? `, ${r.ind}` : ''}</small></span><span className="num">{!prices || r.price == null ? '' : fmt.price(r.price)}</span></a></li>))}</ul>
         {!hits.length && <p role="status">{err ? `The list did not load (${err}). Reload the page.` : !u ? 'Loading the list' : 'No company on the NSE’s main board matches. Companies listed only on the BSE or the SME board are not covered.'}</p>}
       </div>}
     </div>

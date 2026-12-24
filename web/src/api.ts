@@ -19,6 +19,15 @@ export type Check = { group: string; label: string; ok: boolean; level: string; 
 export type Prices = { date: string; close: number; index: number | null }[]
 export type Implied = { label: string; low: number; mid: number; high: number }
 
+/** The company in one minute: yearly series, every ₹100, and plain questions. Reported figures only, so it never moves with a case. */
+export type Mini = { key: string; title: string; years: number[]; vals: (number | null)[]; f: string; kind: 'bars' | 'line'; line: string; other?: (number | null)[]; names?: [string, string] }
+export type Hundred = { year: number; first: number | null; parts: { key: string; label: string; now: number; then: number | null }[]; profit: number; profit_then: number | null; from_sales: number; word: string }
+export type Ask = { group: string; q: string; short: string; ok: boolean; a: string; rule: string }
+export type GlanceT = { minute: Mini[]; hundred: Hundred | null; health: Ask[]; mix: { label: string; share: number }[]; mix_year: number }
+export type OutlookRow = { label: string; vals: (number | null)[]; steps: { n: number; year: number; v: number | null; change: number | null }[]; ahead: number | null; past: { n: number; g: number }[] }
+/** A share is worth `held + each × N` if the whole business is sold in `year` for N times that year's profit. */
+export type Sale = { year: number; profit: number; held: number; each: number; own: number; need: number | null; now: number | null; kind: 'firm' | 'equity' }
+
 export type Model = {
   id: string; engine: 'fcff' | 'bank' | 'equity' | 'none'; name: string; ticker: string; method: string; years: number[]; n_hist: number
   result: Result; statements: Grid2[]; drivers: { title: string; rows: Driver[] }[]; segments: Grid2 | null; ratios: Grid2[]
@@ -30,6 +39,7 @@ export type Model = {
   multiples: Grid2 | null; subs?: Grid2
   peers: { cols: string[]; fs: string[]; rows: Row[]; implied: Implied[]; note: string; sources: { name: string; url: string | null; note: string }[] } | null
   checks: Check[]; chain: Link[]; limits: string[]; warnings: string[]; levers: Lever[]
+  sale: Sale | null; outlook: { years: number[]; n_hist: number; rows: OutlookRow[] } | null
   auto?: boolean; reason?: string | null; caveats?: string[]; place?: { below: number; middle: number; n: number } | null
 }
 
@@ -37,7 +47,7 @@ export type Model = {
 export type Published = Model & {
   reported: Grid2[]; reported_basis: string; segment_source: string | null
   flags: { items: { year: number; area: string; severity: string; text: string }[]; text: string } | null
-  files: Record<string, string | null>; price_date: string | null
+  files: Record<string, string | null>; price_date: string | null; glance: GlanceT | null
   market: { meta?: { fifty_two_week_high?: number | null; fifty_two_week_low?: number | null }; prices?: Prices; source?: string }
   content: { headline?: string; subtitle?: string; sector?: string; short_name?: string; thesis?: { title: string; text: string }[]
     risks_upside?: string[]; risks_downside?: string[]; monitorables?: string[]; error?: string }
@@ -58,7 +68,7 @@ export type Landing = { story: Story; companies: { id: string; name: string; pri
 
 /** One company in the list of all of them. `need` is the yearly growth, for ten years, that would make the price fair. */
 export type Row1 = { id: string; sym: string; name: string; ind: string | null; kind: string | null; price: number | null; value: number | null; mcap: number | null; need: number | null }
-export type Universe = { rows: Row1[]; date: string | null; full: string[]; middle: number | null }
+export type Universe = { rows: Row1[]; date: string | null; full: string[]; middle: number | null; models: number }
 
 export type Extraction = {
   years: number[]; unit: string; pages: Record<string, string[]>
@@ -81,7 +91,7 @@ async function j<T>(r: Response): Promise<T> {
 }
 
 export const api = {
-  universe: () => fetch('/api/universe').then(j<{ cols: string[]; rows: unknown[][]; date: string | null; full: string[]; middle: number | null }>).then((u): Universe => ({ ...u, rows: u.rows.map((r) => Object.fromEntries(u.cols.map((c, i) => [c, r[i]])) as Row1) })),
+  universe: () => fetch('/api/universe').then(j<{ cols: string[]; rows: unknown[][]; date: string | null; full: string[]; middle: number | null; models: number }>).then((u): Universe => ({ ...u, rows: u.rows.map((r) => Object.fromEntries(u.cols.map((c, i) => [c, r[i]])) as Row1) })),
   companies: () => fetch('/api/companies').then(j<CompanyListItem[]>),
   company: (id: string) => fetch(`/api/companies/${id}`).then(j<Published>),
   run: (id: string, c: Case, signal?: AbortSignal) =>

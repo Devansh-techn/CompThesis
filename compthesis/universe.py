@@ -15,9 +15,10 @@ import os
 import statistics
 from typing import Dict, List, Optional
 
-from . import equity as eqm
+from . import equity as eqm, glance as gl
 from .auto import N, Auto, _fy as fy, _list, _pc, crore, model
 from .filings import FORMS
+from .valuation import wacc
 from .workspace import (BANK_INPUTS, Case, CaseError, STEP, _bound, _check, _five, _grp, _inr, _lever, _lines, _r, _row, fcff_workspace)
 
 DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "universe")
@@ -203,6 +204,30 @@ def _peers(a: Auto, row: Optional[Dict], value: Optional[float]) -> Optional[Dic
             "note": f"The {len(pick)} companies nearest in market value that the NSE files under {ind}. The industry is broad, so some are not true rivals. Prices are of {_day(a.rec['m']['date'])}, results of the last full year. Bars run across the middle half of the group.", "sources": []}
 
 
+def _glance(a: Auto) -> Optional[Dict]:
+    """The company in one minute. It needs filings, not a model, so companies without a value have it too."""
+    h = a.h
+    if not h.items:
+        return None
+    filed = {int(y["end"][:4]): y for y in a.rec["years"]}
+    if h.kind == "ordinary":
+        rows = gl.ordinary_rows(h.years, h.items, [filed[y]["B"] for y in h.years])
+        early = [(y, s, gl.early_profit(filed[y]["P"], p)) for y, s, p in h.early]
+        cost = model_cost(a)
+    else:
+        rows, early = gl.lender_rows(h.kind, h.years, h.items, [filed[y]["P"] for y in h.years]), h.early
+        cost = a.vi.ke if a.vi is not None else None
+    return gl.glance(h.kind, rows, early, cost, a.rec["years"][-1].get("seg"))
+
+
+def model_cost(a: Auto) -> Optional[float]:
+    """The cost of capital the published model of an industrial company uses."""
+    if a.project is None:
+        return None
+    r, vi, d = a.project.hist.r, a.project.valuation, a.project.drivers
+    return wacc(vi, r["total_debt"][-1], vi.wacc_tax_rate if vi.wacc_tax_rate is not None else d["tax_rate"][-1])[0]
+
+
 def _head(a: Auto, engine: str, method: str) -> Dict:
     rec = a.rec
     return {"id": rec["id"], "engine": engine, "name": rec["name"], "ticker": rec["sym"], "method": method, "auto": True, "reason": a.reason, "caveats": a.caveats}
@@ -212,7 +237,7 @@ def _static(a: Auto, headline: str) -> Dict:
     rec = a.rec
     m = rec.get("m")
     return {"reported": _filed(rec) if rec["years"] else [], "reported_basis": f"{'Consolidated' if rec['basis'] == 'C' else 'Standalone'} results filed with the NSE, in ₹ crore" + (". Older filings have no balance sheet in this form" if rec["years"] and not rec["years"][0]["B"] else ""), "segment_source": None,
-            "flags": None, "market": _prices(rec), "files": {}, "price_date": m["date"] if m else None,
+            "flags": None, "glance": _glance(a), "market": _prices(rec), "files": {}, "price_date": m["date"] if m else None,
             "content": {"headline": headline, "subtitle": None, "sector": rec.get("industry") or KIND.get(rec.get("kind") or "", "Company"), "short_name": rec["name"], "thesis": _story(a), "risks_upside": [], "risks_downside": [], "monitorables": []}}
 
 
@@ -232,7 +257,7 @@ def _none(a: Auto, case: Case, static: bool) -> Dict:
     out = _head(a, "none", "")
     m = a.rec.get("m")
     out.update({"years": a.h.years, "n_hist": len(a.h.years), "result": {"value": None, "fye": None, "price": m["price"] if m else None, "upside": None, "rating": None, "low": None, "high": None, "range_label": "", "weighted": None, "exit": None},
-                "statements": [], "drivers": [], "segments": None, "ratios": [], "charts": [], "coc": [], "schedule": [], "terminal": [], "bridge": [], "flows": None, "inputs": [], "fixed": [], "needs": [], "grids": [], "scenarios": None,
+                "statements": [], "drivers": [], "segments": None, "ratios": [], "charts": [], "coc": [], "schedule": [], "terminal": [], "bridge": [], "flows": None, "inputs": [], "fixed": [], "needs": [], "grids": [], "scenarios": None, "sale": None, "outlook": None,
                 "multiples": None, "peers": None, "checks": _ties(a), "limits": [], "warnings": [], "levers": [], "chain": []})
     if static:
         out.update(_static(a, "" if a.rec["years"] else a.reason or ""))
@@ -318,6 +343,7 @@ def _fcff(a: Auto, case: Case, static: bool) -> Dict:
             elif c["name"] == "Scenarios and sensitivity":
                 c["out"] = "Move a slider and see where a value appears"
         out["needs"] = [x for x in out["needs"] if "revenue growth" in x["what"]]
+        out["sale"] = None
         head = ""
     else:
         ratio = r["value"] / r["price"]
@@ -414,6 +440,11 @@ def _equity(a: Auto, case: Case, static: bool) -> Dict:
              ("Less dividends paid since", -vi.dividends_since_valuation_date, "r2", note["dividends"])]
     now = roe_h[-1]
     needs = [{"v": _r(v), "f": "p1", "what": w, "against": t} for v, w, t in ((i_roe, "return on net worth, every year from now", f"It earned {_pc(now)} in {fy(last)}" if now is not None else ""), (i_ke, "cost of equity", f"The model uses {_pc(ke)}")) if v is not None]
+    fd = res.fade
+    pays = f["dividends"] + [fd["pat"][k] - fd["open"][k] * fd["growth"][k] for k in range(5)]
+    sold = gl.sale_equity(last + len(pays), pays, fd["pat"][4], ke, res.value, vi.shares, vi.roll_forward_years, vi.dividends_since_valuation_date, 0.0, vi.price, pat[-1])
+    if (extra := gl.need_line(sold)):
+        needs.append(extra)
     grid = {"id": "ke_roe", "title": "Return and the cost of equity", "corner": "Long-run return, by cost of equity", "cf": "p1", "rf": "p1", "cols": [_r(x) for x in g["cols"]], "rows": [_r(x) for x in g["rows"]], "grid": [[_r(x, 2) for x in row] for row in g["grid"]],
             "note": "Each row moves the return in every year, not only at the end."}
     val, price = res.value, vi.price
@@ -445,6 +476,7 @@ def _equity(a: Auto, case: Case, static: bool) -> Dict:
     out = {"years": years, "n_hist": H, "result": {"value": _r(val, 2), "fye": _r(res.value_fye, 2), "price": price, "upside": _r(val / price - 1), "rating": None, "low": low, "high": high, "range_label": "Return 1.5 points either way", "weighted": None, "exit": None},
            "statements": statements, "drivers": drivers, "segments": None, "ratios": ratios,
            "charts": [{"title": "Profit", "kind": "bars", "vals": [_r(x) for x in pat + f["pat"]], "f": "n0"}, {"title": "Return on average equity", "kind": "line", "vals": [_r(x) for x in roe_h + avg_roe], "f": "p1"}, {"title": "Net worth", "kind": "bars", "vals": [_r(x) for x in bv + close], "f": "n0"}],
+           "sale": sold, "outlook": gl.outlook(years, H, [("Net profit", pat + f["pat"]), ("Net worth", bv + close)]),
            "coc": _lines(coc), "schedule": [sch("Five forecast years", fc, f), sch("Fade years", fy2, res.fade)], "terminal": _lines(terminal), "bridge": [{"label": x[0], "v": _r(x[1], 1), "total": len(x) > 2} for x in bridge], "flows": None,
            "inputs": inputs, "fixed": _lines(fixed, note=True), "needs": needs, "grids": [grid], "scenarios": None, "multiples": mult, "peers": peers, "checks": checks,
            "chain": [dict(zip(("tab", "name", "q", "out"), x)) | {"sheet": ""} for x in chain], "limits": EQ_LIMITS, "warnings": res.warnings,
@@ -458,6 +490,7 @@ def _equity(a: Auto, case: Case, static: bool) -> Dict:
         out["reason"] = FAR if val > 0 else "The rules find less than nothing left for shareholders, so they give no value. Set the return you believe in, and the model values it on that."
         for k in ("value", "fye", "upside", "low", "high"):
             out["result"][k] = None
+        out["sale"], out["needs"] = None, [x for x in out["needs"] if "whole business" not in x["what"]]
     elif val / price > 3 or val / price < 1 / 3:
         out["caveats"] = [f"The value is {'more than three times' if val > price else 'less than a third of'} the price. When the two are this far apart, the rules have usually missed something the market knows."] + a.caveats
     out["place"] = _place(out["result"]["value"], price)

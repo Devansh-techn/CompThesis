@@ -3,7 +3,7 @@
 Equity research for Indian listed companies: filings in, an auditable financial model and valuation out, with a
 formula-driven Excel workbook, a PDF research report and a web app on top. Live at <https://comp-thesis.vercel.app>.
 
-![The front page: anyone can name a price, few can show the working](docs/screenshot.png)
+![The front page: a price tag with its front taken off, and a lamplit room for each step of a valuation](docs/screenshot.png)
 
 **Every company on the NSE's main board opens** (2,663 on 23 December 2026), with its own filings, and a model where the filings
 allow one. Those models are built by one fixed set of rules, nobody has reviewed them, and they carry no rating.
@@ -30,7 +30,7 @@ for example, looks cheap against peer banks on P/B and P/E; its report sets out 
 ```bash
 pip install -r requirements.txt    # Python 3.10+
 python -m compthesis run examples/demo_company.json --out out
-python -m pytest tests -q          # 138 tests; those needing LibreOffice or the source PDFs skip if absent
+python -m pytest tests -q          # 245 tests; those needing LibreOffice or the source PDFs skip if absent
 ```
 
 Research report (full PDF + one-page summary), built from the same engine run as the workbook:
@@ -64,8 +64,18 @@ uvicorn api.app:app --port 8000          # serves the API and the built dashboar
 cd web && npm install && npm run dev      # http://localhost:5173
 ```
 
-**The front page** is one screen of words and one button (`web/src/Words.tsx`). It names no company and no price. The first
-sentence stays hollow, the second fills in until it is solid.
+**The front page** (`web/src/Landing.tsx`) is a price tag you can look inside. Each lamplit room is one step of a valuation: point at one and
+its lamp comes up. Scrolling turns day into night and the tag into the saying, then walks through the rooms one by one. Below that is a
+made-up company to change, and plain answers. It never shows a company's price or value, not even in its search box.
+
+The picture is a 3D scene (`tools/landing/`, built with Blender's `bpy`). Every lamp is rendered on its own, and the page adds the lights
+back together while you watch (`web/src/landing/scene.ts`, WebGL). Without WebGL it shows a still. It loses detail before it loses smoothness on a slow
+machine, stops when it is off the screen, and keeps still for readers who ask for less motion. To rebuild it (about 25 minutes on two cores):
+
+```bash
+pip install bpy opencv-python-headless fonttools brotli
+python tools/landing/light.py && python tools/landing/pack.py
+```
 
 **Accounts** use Supabase Auth (email and password, Google when it is switched on, password reset). Passwords go from the
 browser to Supabase and never reach this server, which checks the token and keeps it in an HttpOnly cookie
@@ -82,10 +92,10 @@ The site is laid out as the chain of models, in the order they run, and every on
 
   | Tab | Shows | You can change |
   |---|---|---|
-  | Overview | The ten models with their answers, thesis, what the price needs, risks, downloads | |
+  | Overview | The company in one minute, where each ₹100 goes, health checks, the thesis, what the price needs, risks, downloads | What the business is sold for in ten years |
   | Filings | Every reported line with its source page and the standard line it goes into | |
   | Analysis | Ratios for reported and forecast years, unusual movements | |
-  | Forecast | Revenue build by business and every yearly driver with its reason | Every driver, year by year |
+  | Forecast | One, three and five years out beside what came before, then the revenue build and every yearly driver with its reason | Every driver, year by year |
   | Statements | Income statement, balance sheet and cash flow, five reported and five forecast years (a bank: three reported) | |
   | Valuation | Cost of capital, cash flows or residual income, terminal value, bridge to one share | Every valuation input |
   | Scenarios | Bear, base and bull, sensitivity tables, reverse valuation | Six sliders |
@@ -214,7 +224,9 @@ See `compthesis/schema.py` for the item list and sign conventions. Rules enforce
 | `compthesis/valuation.py` | WACC, FCFF DCF, terminal value, sensitivity, scenarios, rating |
 | `compthesis/excel.py` | live-formula workbook export |
 | `compthesis/filings.py`, `auto.py`, `equity.py`, `universe.py` | every NSE company: forms, rules, lender engine, payloads |
+| `compthesis/glance.py` | the company in one minute: small charts, ₹100, health checks, outlook, sale in ten years |
 | `tools/universe/` | downloads the exchange's files and rebuilds `data/universe/` |
+| `tools/landing/` | builds the front page picture |
 | `tests/` | hand-checkable unit tests + Excel-vs-Python reconciliation |
 | `docs/METHODOLOGY.md` | every formula and convention |
 

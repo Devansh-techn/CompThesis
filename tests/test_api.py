@@ -142,7 +142,7 @@ def test_public_mode_switches_off_upload_and_local_ai(monkeypatch):
     assert client.get("/api/companies/pidilite/commentary").status_code == 403
 
 
-def test_front_page_is_words_only_and_carries_its_own_address():
+def test_front_page_names_no_price_and_carries_its_own_address():
     """The front page names no company and no price, in its text or in its link preview."""
     r = client.get("/", headers={"host": "compthesis.example", "x-forwarded-proto": "https"})
     assert r.status_code == 200 and 'content="https://compthesis.example/share.png"' in r.text

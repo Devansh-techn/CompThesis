@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { explain, useAccount } from './account'
 import { Brand } from './brand'
-import { Saying } from './Words'
+import { Saying } from './Saying'
 
 export type Mode = 'sign-in' | 'sign-up' | 'forgot' | 'reset'
 
@@ -51,7 +51,7 @@ export function AccountPage({ mode, next }: { mode: Mode; next: string }) {
   }
   const shell = (title: string, body: ReactNode, foot?: ReactNode) => (
     <div className="account">
-      <div className="cover"><Brand /><Saying as="p" /></div>
+      <div className="cover"><Brand /><Saying /></div>
       <main><div className="form"><h1>{title}</h1>{body}{foot && <p className="foot">{foot}</p>}</div></main>
     </div>
   )
