@@ -50,7 +50,7 @@ function Hero({ onOpen, members }: { onOpen: () => void; members: boolean }) {
   const pick = (r: Room | null) => { if (at.current !== r) { at.current = r; setRoom(r) } }
   useEffect(() => {
     const T = track.current!, P = pin.current!, C = canvas.current!, quiet = calm()
-    let scene: Scene | null = null, alive = true, raf = 0, seen = true, t0 = 0, last = 0, angle = 0, speed = quiet ? 0 : 0.055, push = 0, dropped = quiet, px = 0, py = 0, sx = 0, sy = 0, shown = 0, wide = 0, high = 0, rope = 0, fine = 1, slow = 0
+    let scene: Scene | null = null, alive = true, raf = 0, seen = true, t0 = 0, last = 0, angle = 0, speed = quiet ? 0 : 0.055, push = 0, dropped = quiet, px = 0, py = 0, sx = 0, sy = 0, shown = 0, wide = 0, high = 0, rope = 0, fine = 1, slow = 0, smooth = 0, tries = 0
     const w: number[] = ROOMS.map(() => 0)
     const size = () => {
       const W = P.clientWidth, H = P.clientHeight, ar = SCENE.w / SCENE.h, m = phone(W), lo = copy.current!.offsetTop + copy.current!.offsetHeight, hi = sum.current!.offsetTop
@@ -70,7 +70,10 @@ function Hero({ onOpen, members }: { onOpen: () => void; members: boolean }) {
       const gap = t - last || 16, dt = Math.min(50, gap), e = 1 - Math.exp(-Math.min(200, gap) / 170), step = dt / 16.7
       // a slow machine gets a smaller picture before it gets a jerky one
       slow = gap < 400 ? slow * 0.95 + gap * 0.05 : slow
-      if (scene && slow > 34 && since(t) > 2500 && C.width > wide * 0.85) { fine *= 0.75; slow = 16; size() }
+      if (scene && slow > 34 && since(t) > 2500 && C.width > wide * 0.85) { fine *= 0.75; slow = 16; smooth = 0; size() }
+      // a hidden window looks slow too, so once it runs smoothly for a while the detail comes back step by step; six steps at most, so it never seesaws
+      smooth = slow < 20 ? smooth + gap : 0
+      if (scene && smooth > 3000 && fine < 1 && tries < 6) { fine = Math.min(1, fine / 0.75); tries++; smooth = 0; size() }
       last = t
       const s = clamp(-T.getBoundingClientRect().top / (T.offsetHeight - innerHeight)), night = ease((s - 0.06) / 0.2), gone = ease((s - 0.3) / 0.12)
       P.style.setProperty('--n', night.toFixed(3))
