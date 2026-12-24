@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+import statistics
 
 from compthesis.filings import facts
 from compthesis.universe import SHARDS, _shard
@@ -36,7 +37,15 @@ def tidy(name: str) -> str:
 def off_by(ratios) -> int:
     """The power of ten that every ratio sits on, when they all sit on one: a filing typed in the wrong unit."""
     r = [math.log10(x) for x in ratios if x and x > 0]
-    return next((k for k in POWERS if len(r) > 1 and all(abs(x - k) < 0.45 for x in r)), 0)
+    return next((k for k in POWERS if len(r) > 1 and sum(abs(x - k) < 0.45 for x in r) >= 0.8 * len(r) and abs(statistics.median(r) - k) < 0.35), 0)
+
+
+def tenfold(a, b) -> int:
+    """Ten times off is within what a business can really do in a year, so the share capital has to be off by exactly ten as well."""
+    cap = next((b["B"][t] / a["B"][t] for t in ("EquityShareCapital", "Capital", "ShareCapital") if a["B"].get(t) and b["B"].get(t) and b["B"][t] / a["B"][t] > 0), 0)
+    k = next((k for k in (1, -1) if cap and abs(math.log10(cap) - k) < 0.001), 0)
+    r = [math.log10(b[p][t] / a[p][t]) for p, tags in (("P", SALES), ("B", TOTALS)) for t in tags if a[p].get(t) and b[p].get(t) and b[p][t] / a[p][t] > 0]
+    return k if k and len(r) > 5 and sum(abs(x - k) < 0.3 for x in r) >= 0.8 * len(r) else 0
 
 
 def rescale(y, part: str, k: int) -> None:
@@ -57,6 +66,10 @@ def units(rec) -> None:
             rescale(ys[-1], "B", k)
             rescale(ys[-1], "P", k)
     for a, b in zip(reversed(ys[:-1]), reversed(ys[1:])):
+        ten = tenfold(a, b)
+        if ten:
+            rescale(a, "P", ten)
+            rescale(a, "B", ten)
         for part, tags in (("P", SALES), ("B", TOTALS)):
             k = off_by([b[part][t] / a[part][t] for t in tags if a[part].get(t) and b[part].get(t)])
             if k:

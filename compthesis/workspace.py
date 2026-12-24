@@ -377,7 +377,7 @@ def fcff_workspace(base: str, case: Optional[Case] = None, static: bool = True, 
         terminal.append(("Share reinvested to keep growing", reinvest, "p1", None))
     terminal += [("Value at that point", res.terminal_value, "n0", None), ("Worth today", res.pv_terminal_value, "n0", "total")]
     bridge = [(f"Cash flows, {fy[0]} to {last}", res.sum_pv_fcff), ("Fade years", res.pv_stage2), ("Everything after", res.pv_terminal_value), ("Enterprise value", res.enterprise_value, True),
-              ("Debt, with leases", -res.total_debt), ("Cash and treasury investments", res.cash + res.investments), ("Associates", res.investments_in_associates),
+              ("Debt, with leases", -res.total_debt), ("Its lending arm’s borrowings, counted in its costs", res.lending_debt), ("Cash and treasury investments", res.cash + res.investments), ("Associates", res.investments_in_associates),
               ("Minority interest", -res.minority_interest), ("Other debt-like items", -res.other_debt_like), ("Equity value", res.equity_value, True)]
     inputs = [{"key": k, "label": lab, "f": f, "step": STEP[f] if f != "p2" else 0.0025, "val": _r(getattr(vi, k)), "model": _r(getattr(pub, k)),
                "note": p.notes.get(k, "")} for k, lab, f, *_ in INPUTS if getattr(pub, k) is not None]

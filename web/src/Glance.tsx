@@ -45,11 +45,13 @@ function Small({ m }: { m: Mini }) {
               : m.years.map((_, k) => m.other ? [bar(m.vals[k], bw * k + bw * 0.12, bw * 0.36, k, owes ? `url(#${id})` : 'var(--data)', owes ? 'var(--data)' : undefined), bar(m.other[k], bw * k + bw * 0.5, bw * 0.36, k, owes ? 'var(--data)' : 'var(--data-2)')]
                 : bar(m.vals[k], bw * k + bw * 0.12, bw * 0.74, k, 'var(--data)'))}
             <path d={`M0 ${y(0)}H${bw * n}`} stroke="var(--line-strong)" />
+            {m.breaks?.map((y0) => m.years.indexOf(y0)).filter((k) => k > 0).map((k) => <path key={k} d={`M${bw * k} 0V${HH - FOOT + 6}`} stroke="var(--ink-3)" strokeDasharray="3 4" />)}
             {m.years.map((q, k) => <g key={q} onPointerEnter={() => setOn(k)}><rect x={bw * k} y="0" width={bw} height={HH} fill="transparent" /><text x={bw * (k + 0.49)} y={HH - 5} textAnchor="middle" className={k === i ? 'on' : ''}>{fy(q)}</text></g>)}
           </>}
         </svg>
       </div>
       <p className="said">{m.line}</p>
+      {m.why && <p className="why">{m.why}</p>}
       {m.other && m.names && <Key items={owes ? [['hatch', m.names[0]], ['solid', m.names[1]]] : [['solid', m.names[0]], ['pale', m.names[1]]]} />}
     </figure>
   )
@@ -161,6 +163,37 @@ export function SaleBox({ s, price, value, mine, auto }: { s: Sale; price: numbe
         <Key items={[['solid', `Cash until ${fy(s.year)}${s.kind === 'firm' ? ', after debt' : ''}`], ['hatch', 'The sale']]} />
       </div>
       <p className="body">{part == null ? `The cash before ${fy(s.year)} does not cover what it owes, so the whole answer is the sale.` : `${fmt.pct(Math.min(1, part), 0)} of this answer is the sale.`} {s.kind === 'firm' ? `Profit is after tax and before interest, ₹${fmt.num(s.profit)} crore ${years}.` : `Net profit is ₹${fmt.num(s.profit)} crore ${years}.`} Nobody can know what a buyer will pay then.</p>
+    </Section>
+  )
+}
+
+/* ---------------------------------------------------------------- the DCF, on the first page */
+const PARTS: [RegExp, string, string][] = [[/^Cash flows/, 'solid', 'The next five years'], [/^Net worth today/, 'solid', 'Net worth today'], [/^Profit beyond/, 'pale', 'Extra profit, next five years'], [/^Fade years/, 'hatch', 'The ten years after'], [/^Everything after/, 'wide', 'Everything after that'], [/^(Subsidiaries|Value of subsidiaries)/, 'pale', 'Its subsidiaries']]
+
+/** How the value is put together: what each stretch of the future adds, and the doors to the models behind it. */
+export function Worth({ m, id, mine, auto }: { m: Model; id: string; mine: boolean; auto?: boolean }) {
+  const [ref, seen] = useSeen<HTMLDivElement>()
+  const firm = m.engine === 'fcff', r = m.result, who = mine ? 'Your' : auto ? 'The rules’' : 'Our'
+  const parts = m.bridge.flatMap((x) => { const p = PARTS.find(([re]) => re.test(x.label)); return p && x.v > 0 ? [{ kind: p[1], label: p[2], v: x.v }] : [] })
+  const tot = parts.reduce((a, x) => a + x.v, 0), val = (k: string) => m.inputs.find((x) => x.key === k)?.val
+  const wacc = m.coc.filter((x) => x.total).at(-1), growth = m.statements[0]?.rows[0]?.vals, H = m.n_hist
+  const facts: [string, string][] = [
+    ...(wacc ? [[wacc.label.replace('Cost of capital (WACC)', 'Cost of capital, WACC'), fmt.pct(wacc.v!, 1)] as [string, string]] : []),
+    ...(firm && m.flows ? [['Free cash flow, FY' + (m.flows.years[0] % 100), `₹${fmt.num(m.flows.vals[0]!)} crore`] as [string, string]] : []),
+    ...(firm && growth?.[H] && growth[H - 1] ? [[`Sales growth, FY${m.years[H] % 100}`, fmt.pct(growth[H]! / growth[H - 1]! - 1, 1)] as [string, string]] : []),
+    ...(val('long_run_roe') != null ? [['Return on equity, long run', fmt.pct(val('long_run_roe')!, 1)] as [string, string]] : []),
+    ...(val('terminal_growth') != null ? [['Growth for ever', fmt.pct(val('terminal_growth')!, 1)] as [string, string]] : [])]
+  const doors: [string, string][] = [['statements', firm ? 'Three-statement model' : 'Accounts and forecast'], ['cases', 'Scenarios and sensitivity'], ['peers', 'Comparable companies'], ['forecast', 'Every assumption']]
+  const first = tot > 0 ? parts[0].v / tot : 0
+  return (
+    <Section id="dcf" title={firm ? 'The DCF' : 'The valuation'} note={firm ? 'Discounted cash flow. Each year’s free cash is brought back to today’s money at the return investors ask for.' : 'Lenders are valued on net worth, plus the profit they earn beyond what shareholders ask for.'}>
+      <p className="lead">{r.value == null ? 'On these assumptions it does not come to a value. Open it to see why, and change what you disagree with.' : <>{who} {firm ? 'DCF' : 'valuation'} comes to {fmt.inr(r.value)} a share. {firm ? `${fmt.pct(first, 0)} of the business is the cash of the next five years; the rest comes later.` : `${fmt.pct(first, 0)} of it is net worth it already has.`}</>}</p>
+      {tot > 0 && <div ref={ref} className={`worth${seen ? ' seen' : ''}`}>
+        <div className="built" aria-hidden="true">{parts.map((x, i) => <i key={x.label} className={x.kind} style={{ flexGrow: x.v / tot, '--i': i } as CSSProperties} />)}</div>
+        <dl>{parts.map((x) => <div key={x.label}><dt><i className={x.kind} aria-hidden="true" />{x.label}</dt><dd className="num">₹{fmt.num(x.v)} crore</dd></div>)}</dl>
+      </div>}
+      <dl className="facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>
+      <p className="doors"><a className="btn" href={`#/company/${id}/valuation`}>{firm ? 'Open the full DCF' : 'Open the full valuation'}</a>{doors.map(([t, l]) => <a key={t} href={`#/company/${id}/${t}`}>{l}</a>)}</p>
     </Section>
   )
 }

@@ -227,3 +227,26 @@ value of a share = worth today of the cash until then + N × (worth today of one
 both per share and after debt. Profit is operating profit after tax for a business (a multiple of the whole firm) and net profit for a lender. Reading the same
 line backwards gives two multiples shown beside it: the one our own model amounts to, and the one today's price needs. For Asian Paints they are about 13 and 56,
 and with everything else held, that difference is the whole distance between our value and the price.
+
+## Checked against Screener and Alpha Spread (25 Dec 2026)
+
+Sales, profit, interest, depreciation, cash flow, debt and net worth for 44 companies, five years each, were compared with Screener. Where they differ, it is one of these:
+
+| Difference | Why | What we do |
+|---|---|---|
+| Net worth higher than Screener's | We include minority holders' share in the group's net worth; Screener shows the owners' part | Minority holders are taken off separately in the DCF bridge |
+| Debt higher than Screener's | We add leases and other long-term dues (deferred spectrum payments, for example) to borrowings | Named as such on the page |
+| A bank's profit lower than Screener's | We show the owners' part, after minority holders | Labelled "the owners' part" |
+| Sales higher for ITC and a few others | We take revenue from operations as filed, before excise duty | Excise sits in costs, so cash and value are unchanged |
+| Interest lower for L&T and Grasim | Their lending arms report interest inside costs | Those borrowings are no longer taken off the value a second time (below) |
+
+**Fixed in v0.18**
+- *Blank or wrong lines in the exchange's form*, corrected from the company's own published accounts in `data/universe/amend.json`, each with its reason and link, shown on the Filings tab: L&T FY25 (borrowings, equity, depreciation left blank), HDFC Bank FY25 (minority share taken off twice), ICICI Bank and SBI (minority holders inside reserves).
+- *Restated years.* Coal India now counts government levies in sales from FY25, and Vedanta leaves out the businesses it is splitting off from FY26. The company's restated prior year is used, growth is measured only between years counted the same way, and the break is marked on the chart. The same rule finds any company whose sales drop a sold or discontinued business.
+- *Wrong units.* A year filed in lakhs instead of crore is found when its share capital is off by exactly ten.
+- *Minority profit typed as the whole profit* is no longer believed unless the balance sheet shows minority holders.
+- *Lending arms.* Where loans given are over 15% of assets and the interest line is under 5% of borrowings, up to 85% of the loan book is not deducted as debt again.
+
+Every workbook was recalculated in LibreOffice and agrees with the page to the paisa.
+
+Alpha Spread's free pages show three values: TCS (theirs ₹2,745, ours ₹2,625), ITC (₹361 against ₹379) and Reliance (₹1,105 against ₹737). Their discount rates for eight large companies run from 10.5% to 12.4%; ours from 9.5% to 11.6%.

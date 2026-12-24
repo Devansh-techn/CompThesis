@@ -117,7 +117,7 @@ function Hero({ onOpen, members }: { onOpen: () => void; members: boolean }) {
   const on = LIT.slice(0, lit)
   return (
     <div className="l-track" ref={track}><div className="l-pin" ref={pin}>
-      <header><Brand /><nav aria-label="On this page"><a href="#rooms" onClick={jump('rooms')}>Inside</a><a href="#try" onClick={jump('try')}>Try it</a><a href="#answers" onClick={jump('answers')}>Questions</a>{members && <a className="l-in" href="#/sign-in">Sign in</a>}</nav></header>
+      <header><Brand /><nav aria-label="On this page"><a href="#rooms" onClick={jump('rooms')}>Inside</a><a href="#models" onClick={jump('models')}>Models</a><a href="#try" onClick={jump('try')}>Try it</a><a href="#answers" onClick={jump('answers')}>Questions</a>{members && <a className="l-in" href="#/sign-in">Sign in</a>}</nav></header>
       <canvas ref={canvas} role="img" aria-label="A price tag hanging on a string. It is also a building with its front taken off, and each room is one step of a valuation." style={flat ? { background: `url(${still}) 0 0 / 100% 100%` } : undefined} />
       <div className="l-copy" ref={copy}>
         <h1><span><i>Look <b>inside</b></i></span><span><i>the price.</i></span></h1>
@@ -174,6 +174,26 @@ function Walk() {
       <div className="l-veil" />
       {WALK.map((s) => <div className="l-stop" key={s.at}><h2>{s.head}</h2><p>{s.text}</p></div>)}
       <div className="l-sum" aria-hidden="true">{SUM.map((x, i) => <span key={x.room} className={`${reached[i] <= cur ? 'on' : ''}${reached[i] === cur ? ' at' : ''}`}>{x.text}</span>)}</div>
+    </div></section>
+  )
+}
+
+/* ---------------------------------------------------------------- what is built for each company */
+const MODELS: [string, string, string][] = [
+  ['Filings', 'filings', 'Up to five years of accounts, line by line, each with its source.'],
+  ['Ratio analysis', 'analysis', 'Margins, returns, debt and working capital, year by year.'],
+  ['Three-statement model', 'statements', 'Income statement, balance sheet and cash flow, five years ahead, in balance every year.'],
+  ['DCF valuation', 'valuation', 'Cost of capital, three stages of cash flow and a terminal value, down to one share.'],
+  ['Scenarios and sensitivity', 'cases', 'Bear, base and bull, and which assumption moves the answer most.'],
+  ['Reverse DCF', 'cases', 'The growth that today’s price is already counting on.'],
+  ['Comparable companies', 'peers', 'What rivals trade at, and what that would make this one worth.'],
+  ['Excel model and report', '', 'A workbook with its formulas live, and a research report where we studied the company by hand.']]
+
+function Models() {
+  return (
+    <section className="l-models" id="models"><div className="l-in">
+      <h2>The full model is behind every price.</h2><p className="l-lede">What an analyst builds in a spreadsheet, built already, and open to change. Pick a part to see it for Asian Paints.</p>
+      <ul>{MODELS.map(([name, tab, says]) => <li key={name}><a href={`#/company/asian_paints${tab && `/${tab}`}`}><strong>{name}</strong><span>{says}</span></a></li>)}</ul>
     </div></section>
   )
 }
@@ -261,7 +281,7 @@ export function Landing() {
   const enter = () => { if (members) location.hash = '/sign-up'; else { acc.open(); location.hash = '/' } }
   return (
     <div className="land">
-      <main><Hero onOpen={enter} members={members} /><Walk /><Try /><Answers members={members} /><Door onOpen={enter} /></main>
+      <main><Hero onOpen={enter} members={members} /><Walk /><Models /><Try /><Answers members={members} /><Door onOpen={enter} /></main>
       <footer><div className="l-in"><Brand /><button onClick={enter}>Companies</button><a href="#/models">Models</a><span>Made by <a href="https://devansh-techn.github.io">Devansh Singh</a>, Mumbai</span>
         <p>For education only, not investment advice. The author is not a SEBI-registered adviser or research analyst.</p></div></footer>
     </div>

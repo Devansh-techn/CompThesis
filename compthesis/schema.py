@@ -160,6 +160,7 @@ class ValuationInputs:
     # Associates in the bridge: "book" or "ddm" (next-year dividend from associates / (Ke - g))
     associates_method: str = "book"
     other_debt_like: float = 0.0   # e.g. put-option liabilities for further stake purchases
+    lending_debt: float = 0.0      # borrowings of a lending arm whose interest is already among operating costs: not deducted again
     fade_years: int = 0            # three-stage DCF: years of growth / return fade between forecast and terminal
     fade_return_floor: bool = False        # fade stage: return on new capital never starts below the cost of capital
     fade_return_cap: Optional[float] = None   # ... nor above this (models by rule: the return on the capital already in use)

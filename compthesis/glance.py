@@ -16,6 +16,8 @@ automatic one go through the same rules. `health` never adds its answers into a 
 """
 from __future__ import annotations
 
+import math
+from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 
 TAX = 0.2517        # the ordinary company rate, used to put every company's return on capital on the same footing
@@ -58,6 +60,8 @@ def early_profit(P: Dict[str, float], owners: float) -> float:
     before, assoc, gone = (P.get(k) or 0.0 for k in ("ProfitBeforeTax", "ShareOfProfitLossOfAssociatesAndJointVenturesAccountedForUsingEquityMethod", "ProfitLossFromDiscontinuedOperationsAfterTax"))
     whole = owners + (P.get("ProfitOrLossAttributableToNonControllingInterests") or 0.0)
     near = lambda a, b: abs(a - b) <= max(1.0, 0.02 * abs(b))
+    if before > 0 and not -0.5 < tax / before < 1.0 and owners > 0 and not near(said or 0.0, whole):
+        return whole                    # the tax line itself is mistyped, so it cannot vouch for the profit
     ways = [whole] + ([before - tax, before - tax + assoc, before - tax + gone, before - tax + assoc + gone] if before else [])
     if said is not None and any(near(said, w) for w in ways):
         return said
@@ -67,6 +71,30 @@ def early_profit(P: Dict[str, float], owners: float) -> float:
 def growth(first: float, last: float, years: int) -> Optional[float]:
     """Compound yearly growth, or None where it means nothing."""
     return (last / first) ** (1 / years) - 1 if years > 0 and first and first > 0 and last and last > 0 else None
+
+
+@dataclass
+class Basis:
+    """Which years count sales the same way: growth of each year on the one before (None where they do not), where the counting changed, and since when shares of sales compare."""
+    links: Dict[int, Optional[float]] = field(default_factory=dict)
+    breaks: Dict[int, str] = field(default_factory=dict)
+    since: Optional[int] = None
+    part: bool = False              # some of the group's profit belongs to minority holders
+
+
+def chain(links: Dict[int, Optional[float]], years: Sequence[int]) -> Tuple[Optional[float], int]:
+    """Yearly growth over the years that can be compared, and how many there are."""
+    x = [links[y] for y in years if links.get(y) and links[y] > 0]
+    return (math.prod(x) ** (1 / len(x)) - 1, len(x)) if x else (None, 0)
+
+
+def like_for_like(outlook: Dict, links: Dict[int, Optional[float]]) -> None:
+    """Restate how fast sales grew so far, leaving out any spell that crosses a change in how they are counted."""
+    last = outlook["years"][outlook["n_hist"] - 1]
+    row = next((r for r in outlook["rows"] if r["label"] == "Sales"), None)
+    if row:
+        spell = lambda n: [links.get(y) for y in range(last - n + 1, last + 1)]
+        row["past"] = [{"n": n, "g": _r(math.prod(spell(n)) ** (1 / n) - 1)} for n in sorted({1, 3, outlook["n_hist"] - 1}) if 1 <= n < outlook["n_hist"] and all(x and x > 0 for x in spell(n))]
 
 
 def _pace(v: Sequence[Tuple[int, Optional[float]]]) -> str:
@@ -93,7 +121,7 @@ def ordinary_rows(years: Sequence[int], items: Sequence[Dict[str, float]], balan
         pat = i["revenue"] - i["cogs"] - i["sga"] - i["depreciation"] + i["other_income"] - i["interest_expense"] + i["share_of_associates"] - i["exceptional_items"] - i["tax_expense"]
         out.append(dict(y=y, sales=i["revenue"], other_income=i["other_income"], associates=i["share_of_associates"], goods=i["cogs"], staff=i["staff"], running=i["other_opex"], wear=i["depreciation"],
                         interest=i["interest_expense"], one_off=i["exceptional_items"], tax=i["tax_expense"], pat=pat, ebitda=i["revenue"] - i["cogs"] - i["sga"],
-                        ebit=i["revenue"] - i["cogs"] - i["sga"] - i["depreciation"], cfo=i["cfo"], capex=i["capex"], debt=i["short_term_debt"] + i["long_term_debt"] + i["lease_liabilities"],
+                        ebit=i["revenue"] - i["cogs"] - i["sga"] - i["depreciation"], cfo=i["cfo"], capex=i["capex"], debt=i["short_term_debt"] + i["long_term_debt"] + i["lease_liabilities"], loans=i["short_term_debt"] + i["long_term_debt"],
                         liquid=i["cash"] + i["investments"], equity=i["equity"], due_in=b.get("CurrentAssets") or None, due_out=b.get("CurrentLiabilities") or None))
     return out
 
@@ -111,7 +139,7 @@ def project_rows(p) -> List[Dict]:
         owed = r["payables"][k] + r["other_current_liabilities"][k] + r["short_term_debt"][k]
         out.append(dict(y=y, sales=r["revenue"][k], other_income=r["other_income"][k], associates=r["share_of_associates"][k], goods=r["cogs"][k], staff=staff if near else 0.0,
                         running=r["sga"][k] - (staff if near else 0.0), wear=r["depreciation"][k], interest=r["interest_expense"][k], one_off=r["exceptional_items"][k], tax=r["tax_expense"][k], pat=pat,
-                        ebitda=r["ebitda"][k], ebit=r["ebit"][k], cfo=r["cfo"][k], capex=r["capex"][k], debt=r["total_debt"][k], liquid=r["cash"][k] + r["investments"][k], equity=r["equity"][k],
+                        ebitda=r["ebitda"][k], ebit=r["ebit"][k], cfo=r["cfo"][k], capex=r["capex"][k], debt=r["total_debt"][k], loans=r["total_debt"][k] - r["lease_liabilities"][k], liquid=r["cash"][k] + r["investments"][k], equity=r["equity"][k],
                         due_in=inn, due_out=owed))
     return out
 
@@ -143,11 +171,22 @@ def _series(key: str, title: str, pts: Sequence[Tuple[int, Optional[float]]], li
     return out
 
 
-def minute(kind: str, rows: Sequence[Dict], early: Sequence[Tuple[int, float, float]] = ()) -> List[Dict]:
+def _owes(x: Dict) -> str:
+    """Borrowings are named on their own, because the exchange's form keeps leases in one line with other long-term dues."""
+    hold = f"holds {_crore(x['liquid'])}"
+    rest = x["debt"] - x["loans"]
+    if x["debt"] < 0.5:
+        return f"No debt, {hold}"
+    if rest < 0.05 * x["debt"]:
+        return f"Owes {_crore(x['debt'])}, {hold}"
+    return f"Owes {_crore(x['loans'])} in borrowings and {_crore(rest)} in leases and other long-term dues, {hold}" if x["loans"] >= 0.5 else f"Owes {_crore(rest)} in leases and other long-term dues, {hold}"
+
+
+def minute(kind: str, rows: Sequence[Dict], early: Sequence[Tuple[int, float, float]] = (), basis: Optional[Basis] = None) -> List[Dict]:
     """Four small charts. `early` is sales and profit of years whose filing had no usable balance sheet."""
     if not rows:
         return []
-    L, n = rows[-1], len(rows)
+    L, n, basis = rows[-1], len(rows), basis or Basis()
     pat = [(y, p) for y, _, p in early] + [(x["y"], x["pat"]) for x in rows]
     bad = _losses(pat)
     earn = (f"A loss in {_list([_fy(y) for y in bad])}" if len(bad) < 4 else f"A loss in {len(bad)} of {len(pat)} years") if bad else _pace(pat)
@@ -155,10 +194,15 @@ def minute(kind: str, rows: Sequence[Dict], early: Sequence[Tuple[int, float, fl
         sales = [(y, s) for y, s, _ in early] + [(x["y"], x["sales"]) for x in rows]
         free = [(x["y"], x["cfo"] - x["capex"]) for x in rows]
         tot = sum(v for _, v in free)
-        return [_series("sales", "Sales", sales, _pace(sales)), _series("profit", "Net profit", pat, earn),
+        pace, first = _pace(sales), _series("sales", "Sales", sales, "")
+        if basis.breaks:
+            g, k = chain(basis.links, [y for y, _ in sales])
+            pace = f"{'Up' if g >= 0 else 'Down'} {_pc(abs(g))} a year, like for like" if g is not None else "Not comparable year to year"
+            first.update(breaks=list(basis.breaks), why=" ".join(basis.breaks.values()))
+        first["line"] = pace
+        return [first, _series("profit", "Net profit", pat, earn),
                 _series("free", "Cash left after new plants", free, f"{_crore(abs(tot))} {'left over' if tot >= 0 else 'short'} {f'across {n} years' if n > 1 else 'in the year'}"),
-                _series("debt", "Debt, against cash held", [(x["y"], x["debt"]) for x in rows], ("No debt" if L["debt"] < 0.5 else f"Owes {_crore(L['debt'])}") + f", holds {_crore(L['liquid'])}",
-                        other=[x["liquid"] for x in rows], names=("Debt", "Cash and investments"))]
+                _series("debt", "What it owes, against what it holds", [(x["y"], x["debt"]) for x in rows], _owes(L), other=[x["liquid"] for x in rows], names=("Borrowings, leases and long-term dues", "Cash and investments"))]
     worth = [(x["y"], x["equity"]) for x in rows]
     ret = [(rows[k]["y"], _roe(rows, k)) for k in range(1, n)]
     lent = rows[next((k for k, x in enumerate(rows) if x["loans"]), n):]        # an older form does not split loans out
@@ -169,7 +213,7 @@ def minute(kind: str, rows: Sequence[Dict], early: Sequence[Tuple[int, float, fl
         first = _series("premium", "Premium earned, against claims", [(x["y"], x["earned"]) for x in rows], _pace([(x["y"], x["earned"]) for x in rows]), other=[x["claims"] for x in rows], names=("Premium earned", "Claims"))
     else:
         first = _series("income", "Income", [(x["y"], x["income"]) for x in rows], _pace([(x["y"], x["income"]) for x in rows]))
-    out = [first, _series("profit", "Net profit", pat, earn), _series("worth", "Net worth", worth, _pace(worth))]
+    out = [first, _series("profit", "Net profit, the owners’ part" if basis.part else "Net profit", pat, earn), _series("worth", "Net worth", worth, _pace(worth))]
     good = [v for _, v in ret if v is not None]
     if good:
         out.append(_series("return", "Return on net worth", ret, f"{_pc(good[-1])} in {_fy(L['y'])}", "p1", "bars" if len(ret) < 2 else "line"))
@@ -213,7 +257,7 @@ def _split(kind: str, x: Dict) -> Optional[Dict[str, float]]:
     return out
 
 
-def hundred(kind: str, rows: Sequence[Dict]) -> Optional[Dict]:
+def hundred(kind: str, rows: Sequence[Dict], since: Optional[int] = None) -> Optional[Dict]:
     if not rows or kind not in ("ordinary", *LENDER_PARTS):
         return None
     now = _split(kind, rows[-1])
@@ -222,6 +266,8 @@ def hundred(kind: str, rows: Sequence[Dict]) -> Optional[Dict]:
     # compare with the first year whose lines are split the same way
     then = first = None
     for x in rows[:-1]:
+        if since and x["y"] < since:
+            continue
         t = _split(kind, x)
         if t and t["profit"] >= -400 and (t["rest"] < 5 or now["rest"] >= 5):
             then, first = t, x["y"]
@@ -262,7 +308,7 @@ def _versus(v: Sequence[Optional[float]]) -> Optional[Tuple[float, float]]:
     return (v[-1], sum(past) / len(past)) if v and v[-1] is not None and past else None
 
 
-def health(kind: str, rows: Sequence[Dict], early: Sequence[Tuple[int, float, float]] = (), cost: Optional[float] = None) -> List[Dict]:
+def health(kind: str, rows: Sequence[Dict], early: Sequence[Tuple[int, float, float]] = (), cost: Optional[float] = None, since: Optional[int] = None) -> List[Dict]:
     """`cost` is the model's cost of capital (of equity, for a lender); without a model that question is left out."""
     if not rows:
         return []
@@ -273,7 +319,7 @@ def health(kind: str, rows: Sequence[Dict], early: Sequence[Tuple[int, float, fl
     out.append(_ask("Profit", "Has it made a profit every year?", not bad, f"In {_count(len(pat))}" if not bad else f"It lost money in {_list([_fy(y) for y in bad])}" if len(bad) < 5 else f"It lost money in {len(bad)} of {len(pat)} years", "Passes when no year on file shows a loss."))
     if kind != "ordinary":
         return out + _lender_health(kind, rows, cost)
-    keep = _versus([x["ebitda"] / x["sales"] if x["sales"] > 0 else None for x in rows])
+    keep = _versus([x["ebitda"] / x["sales"] if x["sales"] > 0 and (not since or x["y"] >= since) else None for x in rows])
     if keep:
         out.append(_ask("Profit", "Does it keep more of each sale than it used to?", _beats(*keep), f"{_pc(keep[0])} of sales in {fy}, against {_pc(keep[1])} on average before", "Operating profit before wear and tear (EBITDA), as a share of sales. Passes when the last year beats the average of the years before."))
     capital = L["equity"] + L["debt"]
@@ -294,7 +340,7 @@ def health(kind: str, rows: Sequence[Dict], early: Sequence[Tuple[int, float, fl
     else:
         x = L["ebit"] / L["interest"]
         out.append(_ask("Debt", "Can it pay its interest with ease?", round(x, 1) >= 3, f"Operating profit covers it {x:,.0f} times" if x >= 20 else f"Operating profit covers it {x:.1f} times" if x > 0 else f"It made no operating profit in {fy}", rule))
-    net, rule = L["debt"] - L["liquid"], "Debt and leases, less cash and investments, against a year of operating profit (EBITDA). Passes at three years or less."
+    net, rule = L["debt"] - L["liquid"], "Borrowings, leases and other long-term dues, less cash and investments, against a year of operating profit (EBITDA). Passes at three years or less."
     if net <= 0:
         out.append(_ask("Debt", "Could it clear its debt in a few years?", True, "It holds more cash and investments than it owes" if L["debt"] >= 0.5 else "It has no debt", rule))
     elif L["ebitda"] <= 0:
@@ -395,13 +441,14 @@ def need_line(s: Optional[Dict]) -> Optional[Dict]:
     return {"v": round(s["need"], 1), "f": "x0", "what": f"yearly profit, paid for the whole business in {_fy(s['year'])}", "against": f"The model comes to {s['own']:.0f} times" if s["own"] > 0 else "The model leaves nothing to sell by then"}
 
 
-def glance(kind: str, rows: Sequence[Dict], early: Sequence[Tuple[int, float, float]] = (), cost: Optional[float] = None, mix: Optional[Sequence[Tuple[str, float]]] = None) -> Optional[Dict]:
+def glance(kind: str, rows: Sequence[Dict], early: Sequence[Tuple[int, float, float]] = (), cost: Optional[float] = None, mix: Optional[Sequence[Tuple[str, float]]] = None, basis: Optional[Basis] = None) -> Optional[Dict]:
     if not rows:
         return None
+    since = basis.since if basis else None
     good = [(a, v) for a, v in (mix or []) if v and v > 0]
     tot = sum(v for _, v in good)
     top = sorted(good, key=lambda x: -x[1])
     if len(top) > 6:
         top = top[:5] + [(f"{len(top) - 5} smaller ones", sum(v for _, v in top[5:]))]
-    return {"minute": minute(kind, rows, early), "hundred": hundred(kind, rows), "health": health(kind, rows, early, cost),
+    return {"minute": minute(kind, rows, early, basis), "hundred": hundred(kind, rows, since), "health": health(kind, rows, early, cost, since),
             "mix": [{"label": a, "share": _r(v / tot, 4)} for a, v in top] if len(good) > 1 else [], "mix_year": rows[-1]["y"]}

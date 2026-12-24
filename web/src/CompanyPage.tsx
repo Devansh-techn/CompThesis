@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, fmt, NO_CASE, type Case, type CompanyListItem, type Driver, type Lever, type Link, type Model, type Published, type Tab } from './api'
 import { PriceLine, Ranges, YearBars, YearLine } from './charts'
-import { Health, Minute, Outlook, SaleBox, Stairs } from './Glance'
+import { Health, Minute, Outlook, SaleBox, Stairs, Worth } from './Glance'
 import { MODELS } from './models'
 import { CoverageRule, Key, ValueRule } from './rule'
 import { Bridge, Chain, Checks, Docs, DriverTable, Heat, Inputs, Lines, Needs, Section, Slider, Table, Thesis, Trace, useTween, Verdict } from './ui'
 
-export const TABS: [Tab, string][] = [['overview', 'Overview'], ['filings', 'Filings'], ['analysis', 'Analysis'], ['forecast', 'Forecast'], ['statements', 'Statements'],
-  ['valuation', 'Valuation'], ['cases', 'Scenarios'], ['peers', 'Peers'], ['checks', 'Checks']]
+export const TABS: [Tab, string][] = [['overview', 'Overview'], ['filings', 'Filings'], ['analysis', 'Analysis'], ['forecast', 'Forecast'], ['statements', 'Three statements'],
+  ['valuation', 'DCF'], ['cases', 'Scenarios'], ['peers', 'Comparables'], ['checks', 'Checks']]
+/** Banks and other lenders are valued on their net worth, not with a DCF. */
+export const tabName = (t: Tab, engine?: string) => (t === 'valuation' && (engine === 'bank' || engine === 'equity') ? 'Valuation' : TABS.find(([k]) => k === t)![1])
 export const isTab = (t: string): t is Tab => TABS.some(([k]) => k === t)
 
 const modelId = (name: string) => MODELS.find((m) => m.match.includes(name))?.id ?? 'reported'
@@ -27,7 +29,7 @@ const link = (m: Model, tab: Tab, n = 0) => m.chain.filter((x) => x.tab === tab)
 const fys = (ys: number[]) => ys.map((y) => `FY${y % 100}`)
 
 function Filings({ pub, m }: P) {
-  const src = pub.reported[0]?.sources ?? []
+  const all = pub.reported[0]?.sources ?? [], src = all.filter((s) => !s.fix), fixes = all.filter((s) => s.fix)
   const main = pub.reported.filter((t) => !t.title.startsWith('Note')), notes = pub.reported.filter((t) => t.title.startsWith('Note'))
   return (
     <>
@@ -36,9 +38,10 @@ function Filings({ pub, m }: P) {
           <h3>Where each year was copied from</h3>
           <dl className="origins narrow">{[...src].reverse().map((s) => <div key={s.year}><dt>FY{s.year % 100}</dt><dd>{s.url ? <a href={s.url} target="_blank" rel="noreferrer">{s.text}</a> : s.text}</dd></div>)}</dl>
         </div>
+        {fixes.length > 0 && <div><h3>Where we corrected the filing</h3><dl className="origins narrow">{fixes.map((s) => <div key={s.text}><dt>FY{s.year % 100}</dt><dd>{s.text.replace(/^Correction to FY\d+\. /, '')} {s.url && <a href={s.url} target="_blank" rel="noreferrer">The company’s own accounts</a>}</dd></div>)}</dl></div>}
         <div><h3>{main[0].title}, as reported</h3><Table t={main[0]} /></div>
       </ModelSection>
-      {main.slice(1).map((t) => <Section key={t.title} id={t.title} title={`${t.title}, as reported`} note={t.sources?.length ? `FY${t.sources[t.sources.length - 1].year % 100}: ${t.sources[t.sources.length - 1].text}` : undefined}><Table t={t} /></Section>)}
+      {main.slice(1).map((t) => <Section key={t.title} id={t.title} title={`${t.title}, as reported`} note={src.length ? `FY${src[src.length - 1].year % 100}: ${src[src.length - 1].text}` : undefined}><Table t={t} /></Section>)}
       {notes.length > 0 && <Section id="notes" title="Figures from the notes" note={pub.auto ? 'As the company splits them in its last filing.' : 'Needed to split lines the statements report as one.'}>{notes.map((t) => <div key={t.title}><h3>{t.title.replace(/^Note: ./, (x) => x.slice(6).toUpperCase())}</h3><Table t={t} /></div>)}</Section>}
     </>
   )
@@ -212,6 +215,7 @@ function Overview({ pub, m, mine, name, id }: P & { id: string }) {
   return (
     <>
       {g && <Minute g={g} name={name} />}
+      {m.bridge.length > 0 && <Worth m={m} id={id} mine={mine} auto={auto} />}
       {g?.hundred && <Stairs h={g.hundred} />}
       {!!g?.health.length && <Health items={g.health} />}
       {!auto && !!c.thesis?.length && <Section id="thesis" title="Why we say so" note={mine ? 'Written for our own figures. It does not follow your changes.' : undefined}><Thesis headline={c.headline} points={c.thesis} /></Section>}
@@ -308,7 +312,7 @@ export function CompanyPage({ id, tab, co, top, localAi }: { id: string; tab: Ta
         {tab === 'overview' ? <Docs files={pub?.files ?? {}} auto={auto} asof={auto ? (co.price_date && drawn ? `Price on ${fmt.date(co.price_date)}` : '') : `${co.sector}, NSE: ${co.ticker}${co.price_date ? `. Price on ${fmt.date(co.price_date)}` : ''}`} /> : <div className="pad" />}
       </div></div>
       <div className="tabs"><div className="wrap">
-        <nav className="links" ref={links} aria-label={`${name} models`}>{tabs.map(([k, lab]) => <a key={k} href={`#/company/${id}${k === 'overview' ? '' : `/${k}`}`} aria-current={k === tab ? 'page' : undefined}>{lab}</a>)}</nav>
+        <nav className="links" ref={links} aria-label={`${name} models`}>{tabs.map(([k, lab]) => <a key={k} href={`#/company/${id}${k === 'overview' ? '' : `/${k}`}`} aria-current={k === tab ? 'page' : undefined}>{k === 'valuation' ? tabName(k, m?.engine) : lab}</a>)}</nav>
         <div className="live">
           {m?.engine !== 'none' && (m || co.value != null) && <span><span className="num">{value == null ? 'No value' : fmt.inr(live)}</span>{rating && <> <em className={`rate-${rating}`}>{fmt.rating(rating)}</em></>}</span>}
           {n > 0 && <button onClick={reset}>Undo {n === 1 ? 'your change' : `your ${n} changes`}</button>}
@@ -321,7 +325,7 @@ export function CompanyPage({ id, tab, co, top, localAi }: { id: string; tab: Ta
         {!p && !fatal && <div style={{ height: '80vh' }} aria-busy="true" />}
         {p && (tab === 'overview' ? <Overview {...p} id={id} /> : tab === 'filings' ? (pub?.reported.length ? <Filings {...p} /> : null) : tab === 'analysis' ? <Analysis {...p} localAi={localAi} /> : tab === 'forecast' ? <Forecast {...p} />
           : tab === 'statements' ? <Statements {...p} /> : tab === 'valuation' ? <Valuation {...p} /> : tab === 'cases' ? <Cases {...p} levers={levers} coc={coc} setLever={setLever} reset={reset} /> : tab === 'peers' ? <Peers {...p} /> : <ChecksTab {...p} />)}
-        {p && next && <a className="onward" href={`#/company/${id}/${next[0]}`}><span>Next</span><strong className="num">{tab === 'overview' ? 'Start with what the company reported' : next[1]}</strong></a>}
+        {p && next && <a className="onward" href={`#/company/${id}/${next[0]}`}><span>Next</span><strong className="num">{tab === 'overview' ? 'Start with what the company reported' : tabName(next[0], m?.engine)}</strong></a>}
       </main>
     </>
   )

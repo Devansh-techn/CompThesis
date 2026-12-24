@@ -129,6 +129,7 @@ class DCFResult:
     minority_interest: float
     other_debt_like: float
     net_debt: float
+    lending_debt: float
     equity_value: float
     shares: float
     value_per_share_fye: float
@@ -229,7 +230,7 @@ def run_dcf(fin: Financials, vi: ValuationInputs, wacc_delta: float = 0.0, tg_de
     pv, stage2, tv, pv_tv = e
     pv_stage2 = sum(stage2["pv"]) if stage2 else 0.0
     ev = sum(pv) + pv_stage2 + pv_tv
-    net_debt = debt - cash - inv
+    net_debt = debt - cash - inv - vi.lending_debt
     assoc = associates_value(fin, vi, ke, g)
     if assoc is None:
         raise ValueError("Cost of equity must exceed terminal growth to value associates by dividend discount")
@@ -282,7 +283,7 @@ def run_dcf(fin: Financials, vi: ValuationInputs, wacc_delta: float = 0.0, tg_de
         wacc_base=w0, wacc=w, terminal_growth=g, mid_year=vi.mid_year, pv_fcff=pv, sum_pv_fcff=sum(pv),
         terminal_value=tv, pv_terminal_value=pv_tv, enterprise_value=ev, total_debt=debt, cash=cash,
         investments=inv, investments_in_associates=assoc, associates_book=assoc_book, minority_interest=nci,
-        other_debt_like=odl, net_debt=net_debt, equity_value=eq, shares=vi.shares, value_per_share_fye=vps_fye,
+        other_debt_like=odl, net_debt=net_debt, lending_debt=vi.lending_debt, equity_value=eq, shares=vi.shares, value_per_share_fye=vps_fye,
         value_per_share=vps, price=vi.price,
         upside=upside, rating=rating(upside), tv_share_of_ev=tv_share, implied_exit_multiple=implied_mult,
         exit_cross_value_per_share=exit_vps, ronic=vi.ronic, warnings=warnings,

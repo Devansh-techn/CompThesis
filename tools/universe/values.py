@@ -1,6 +1,5 @@
 """Step 6. Run every company through its model once and write the one-line index that search, the list and the peer tables use."""
 import collections
-import glob
 import gzip
 import json
 import os
@@ -20,9 +19,8 @@ def one(rec):
 
 
 def main() -> None:
-    path, recs = os.path.join(OUT, "index.json.gz"), []
-    for p in sorted(glob.glob(os.path.join(OUT, "[0-9]*.json.gz"))):
-        recs += json.loads(gzip.open(p).read()).values()
+    path = os.path.join(OUT, "index.json.gz")
+    recs = [r for i in range(universe.SHARDS) for r in universe._load(i, OUT).values()]      # through the same door as the site, so corrections count
     if os.path.exists(path):
         os.remove(path)                              # so no model can lean on last time's index
     with ProcessPoolExecutor() as ex:

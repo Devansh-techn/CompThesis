@@ -71,6 +71,36 @@ class History:
     early: List[Tuple[int, float, float]]          # year, sales or income, profit
     left_out: List[str] = field(default_factory=list)
     why_none: str = ""                             # what was wrong with the latest year, when no year can be used
+    links: Dict[int, Optional[float]] = field(default_factory=dict)      # sales against the year before, counted the same way; None where they cannot be compared
+    breaks: Dict[int, str] = field(default_factory=dict)                 # the first year counted in a new way, and what changed
+    since: Optional[int] = None                    # ratios are averaged only from here on, when the way of counting changed too much
+
+    @property
+    def lo(self) -> int:
+        """Where the last three comparable years start."""
+        first = next((k for k, y in enumerate(self.years) if self.since is None or y >= self.since), len(self.years) - 1)
+        return max(first, len(self.years) - 3)
+
+
+def _basis(rec: Dict, h: "History") -> None:
+    """Which years can be held against each other. A company that sells or splits off a business leaves it out of the new year's sales but not out of last year's filing."""
+    ys = {int(y["end"][:4]): y for y in rec["years"]}
+    sales = {**{y: s for y, s, _ in h.early}, **{y: (i["revenue"] if h.kind == "ordinary" else i["income"]) for y, i in zip(h.years, h.items)}}
+    for y in sorted(sales):
+        if y - 1 not in sales:
+            continue
+        p0, p, now, then = ys[y - 1]["P"], ys[y]["P"], ys[y].get("was") or sales[y], sales[y - 1]
+        out0, out = (q.get("ProfitLossFromDiscontinuedOperationsAfterTax") or 0.0 for q in (p0, p))
+        link = now / then if then > 0 else None
+        if h.kind == "ordinary" and out and not out0 and link and "amended" not in ys[y - 1] and (abs(out) > 0.05 * abs(p.get("ProfitLossForPeriod") or 0.0) or link < 0.9):
+            h.breaks[y] = f"From {_fy(y)} its sales leave out a business it sold or split off. The year before still includes it, so the two cannot be compared."
+            if link < 0.85:
+                h.since = y
+            link = None
+        h.links[y] = link
+    if rec.get("break"):
+        h.since = rec["from"]
+        h.breaks = {next((y for y in sorted(ys) if ys[y].get("was")), rec["from"]): rec["break"]}
 
 
 def history(rec: Dict) -> History:
@@ -100,7 +130,9 @@ def history(rec: Dict) -> History:
         if not run and early and early[-1][0] != y - 1:
             early = []
         run.append((y, r["end"], it, ties))
-    return History(kind, [x[0] for x in run], [x[1] for x in run], [x[2] for x in run], [x[3] for x in run], early, out, why if not run else "")
+    h = History(kind, [x[0] for x in run], [x[1] for x in run], [x[2] for x in run], [x[3] for x in run], early, out, why if not run else "")
+    _basis(rec, h)
+    return h
 
 
 @dataclass
@@ -207,45 +239,49 @@ def _industrial(a: Auto) -> None:
     L["other_financing"] = [chg[k] - (its[k]["cfo"] + its[k]["cfi"] + its[k]["net_borrowings"] - its[k]["dividends_paid"]) for k in range(n)]
     hist = build_historical(h.years, L)
     s, r, note = hist_driver_series(hist), hist.r, a.notes
-    span = f"{_fy(h.years[max(0, n - 3)])} to {_fy(h.years[-1])}"
-    if n == 1:          # rates on opening balances have no opening balance to use, so the closing one stands in
-        for k, top, base in (("dep_rate", r["depreciation"][0], r["net_ppe"][0]), ("interest_rate", r["interest_expense"][0], r["total_debt"][0]), ("cash_yield", r["other_income"][0], r["cash"][0] + r["investments"][0])):
-            s[k] = [top / base if base else None]
-        span = _fy(h.years[0])
-    last3 = lambda k: [v for v in s[k][-3:] if v is not None]
+    lo = h.lo                                                       # the last three years, or fewer where the way of counting changed
+    span = f"{_fy(h.years[lo])} to {_fy(h.years[-1])}"
+    if n - lo == 1:     # rates on opening balances have no opening balance to use, so the closing one stands in
+        for k, top, base in (("dep_rate", r["depreciation"][-1], r["net_ppe"][-1]), ("interest_rate", r["interest_expense"][-1], r["total_debt"][-1]), ("cash_yield", r["other_income"][-1], r["cash"][-1] + r["investments"][-1])):
+            s[k] = [None] * (n - 1) + [top / base if base else None]
+        span = _fy(h.years[-1])
+    last3 = lambda k: [v for v in s[k][lo:] if v is not None]
     avg = lambda k, d=0.0: statistics.fmean(last3(k)) if last3(k) else d
     d: Dict[str, List[float]] = {}
 
     sales = [x[1] for x in h.early] + r["revenue"]
     ys = [x[0] for x in h.early] + h.years
-    lone = len(sales) == 1
-    cagr = G_LONG if lone else (sales[-1] / sales[0]) ** (1 / (len(sales) - 1)) - 1 if sales[0] > 0 else 0.0
-    latest = G_LONG if lone else sales[-1] / sales[-2] - 1
+    links = [(y, h.links.get(y)) for y in ys[1:]]
+    grew = [(y, x) for y, x in links if x and x > 0]                # years whose sales can be held against the year before
+    lone = not grew
+    cagr = G_LONG if lone else math.prod(x for _, x in grew) ** (1 / len(grew)) - 1
+    latest = G_LONG if lone else grew[-1][1] - 1
     raw = (cagr + latest) / 2
     g0 = _clamp(raw, 0.0, 0.20)
     g5 = (g0 + G_LONG) / 2
-    keep = (1 - TAX) * (1 - avg("cogs_pct") - avg("sga_pct") - statistics.fmean(r["depreciation"][i] / r["revenue"][i] for i in range(max(0, n - 3), n)))
+    keep = (1 - TAX) * (1 - avg("cogs_pct") - avg("sga_pct") - statistics.fmean(r["depreciation"][i] / r["revenue"][i] for i in range(lo, n)))
     working = [r["net_ppe"][i] - its[i]["being_built"] for i in range(n)]            # plant that already earns
-    need = statistics.fmean((working[i] + r["nwc"][i]) / r["revenue"][i] for i in range(max(0, n - 3), n))
+    need = statistics.fmean((working[i] + r["nwc"][i]) / r["revenue"][i] for i in range(lo, n))
     fund = max(0.03, keep / (need - keep)) if keep > 0 and need > keep else None
     held = fund is not None and fund < max(g0, g5)
     d["revenue_growth"] = [min(x, fund) if held else x for x in _line(g0, g5)]
     g5 = d["revenue_growth"][-1]
-    many = len(sales) > 2
-    note["revenue_growth"] = "Only one year is on file, so growth cannot be measured. We use 8% a year, a little under the growth of the whole economy." + (f" It is held to {_pc(fund)}, about what its own profit can pay for." if held else "") if lone else (f"Sales grew {_pc(cagr)} a year from {_fy(ys[0])} to {_fy(ys[-1])} and {_pc(latest)} in the last of those years. " if many else f"Sales grew {_pc(latest)} in {_fy(ys[-1])}, the only year we can measure. ") + (
+    many, like = len(grew) > 1, bool(h.breaks)
+    note["revenue_growth"] = ("Only one year is on file, so growth cannot be measured." if len(ys) == 1 else "No two years on file count sales the same way, so growth cannot be measured.") + " We use 8% a year, a little under the growth of the whole economy." + (f" It is held to {_pc(fund)}, about what its own profit can pay for." if held else "") if lone else (
+        f"{'Counted the same way, sales' if like else 'Sales'} grew {_pc(cagr)} a year {f'over {len(grew)} years' if len(grew) < len(links) else f'from {_fy(ys[0])} to {_fy(ys[-1])}'} and {_pc(latest)} in {'the last of those years' if grew[-1][0] == ys[-1] else _fy(grew[-1][0])}. " if many else f"Sales grew {_pc(latest)} in {_fy(grew[-1][0])}, the only year we can measure. ") + (
         f"We start {'halfway between the two' if many else 'there'}, at {_pc(g0)}" if raw == g0 else f"We start at {_pc(g0)}, the {'least' if raw < 0 else 'most'} the rules allow") + f", and move halfway to 8% by {_fy(h.years[-1] + N)}, a little under the growth of the whole economy." + (
         f" Then we hold it to {_pc(fund)}, {'the most its own profit can pay for' if fund > 0.03 else 'about the rate of inflation'}: ₹100 of sales ties up ₹{need * 100:.0f} in plant, stock and dues and leaves ₹{keep * 100:.0f} after tax, and the model raises no new money." if held else "")
 
     for k, what in (("cogs_pct", "Materials and running costs"), ("sga_pct", "Staff cost")):
         v = avg(k)
         d[k] = _path(s[k][-1], v)
-        note[k] = f"{what} took {_pc(s[k][-1])} of sales last year and averaged {_pc(v)} over {span}. We move from the one to the other in five steps." if n > 1 else f"{what} took {_pc(v)} of sales in {span}. We hold that."
+        note[k] = f"{what} took {_pc(s[k][-1])} of sales last year and averaged {_pc(v)} over {span}. We move from the one to the other in five steps." if n - lo > 1 else f"{what} took {_pc(v)} of sales in {span}. We hold that."
     v = _clamp(avg("dep_rate", 0.08), 0.02, 0.50)
     d["dep_rate"] = [v] * N
     note["dep_rate"] = f"The average over {span}." if v == avg("dep_rate") else f"Held at {_pc(v)}, inside the 2% to 50% the rules allow."
     # What a rupee of sales needs. Reported capital spending comes in bursts, so the forecast buys what keeps assets at this share.
     plant = [r["net_ppe"][i] / r["revenue"][i] for i in range(n)]
-    p1 = statistics.fmean(working[i] / r["revenue"][i] for i in range(max(0, n - 3), n))
+    p1 = statistics.fmean(working[i] / r["revenue"][i] for i in range(lo, n))
     want = [plant[-1]] + _path(plant[-1], p1)
     grown = d["revenue_growth"]
     d["capex_pct"] = [max(want[t] * v / (1 + grown[t]), want[t + 1] - want[t] * (1 - v) / (1 + grown[t])) for t in range(N)]
@@ -256,7 +292,7 @@ def _industrial(a: Auto) -> None:
     for k in ("other_ca_pct", "other_cl_pct"):
         d[k] = _path(s[k][-1] or 0.0, avg(k))
         note[k] = f"{_pc(s[k][-1] or 0)} of sales last year, moving to the average over {span}, {_pc(avg(k))}."
-    rates = [x for x in s["tax_rate"][-3:] if x is not None and 0 < x < 0.6]
+    rates = [x for x in s["tax_rate"][lo:] if x is not None and 0 < x < 0.6]
     t0 = _clamp(statistics.fmean(rates), 0.15, 0.35) if rates else TAX
     d["tax_rate"] = _path(t0, TAX)
     note["tax_rate"] = f"From {_pc(t0)}, {'the average it paid' if rates else 'the standard rate, as it paid none we can use'}, to 25.2%, the rate most Indian companies now pay."
@@ -268,7 +304,7 @@ def _industrial(a: Auto) -> None:
     v = _clamp(cy, 0.0, 0.09)
     d["cash_yield"] = [v] * N
     note["cash_yield"] = f"Other income was {_pc(cy)} of opening cash and investments on average." + ("" if v == cy else f" We hold it at {_pc(v)}, because the rest is not interest.")
-    pays = [x for x in s["payout"][-3:] if x is not None]
+    pays = [x for x in s["payout"][lo:] if x is not None]
     po = _clamp(statistics.fmean(pays), 0.0, 1.0) if pays else 0.0
     d["payout"] = [po] * N
     note["payout"] = f"It paid out {_pc(po, 0)} of profit on average over {span}. This moves cash, not the value."
@@ -283,8 +319,8 @@ def _industrial(a: Auto) -> None:
     vi = ValuationInputs(RF, beta, ERP, kd, 0.05, m["price"], m["shares"], mid_year=True, roll_forward_years=roll, dividends_since_valuation_date=dps, ronic=0.2, fade_years=10, fade_return_floor=True)
     w = wacc(vi, r["total_debt"][-1], TAX)[0]
     vi.terminal_growth = round(max(0.02, min(G_FOREVER, w - SPREAD, g5)), 4)
-    used = [r["equity"][i] + r["total_debt"][i] - r["cash"][i] - r["investments"][i] for i in range(n)][-3:]
-    ebit = r["ebit"][-3:]
+    used = [r["equity"][i] + r["total_debt"][i] - r["cash"][i] - r["investments"][i] for i in range(lo, n)]
+    ebit = r["ebit"][lo:]
     roce = statistics.fmean(e * (1 - TAX) / u for e, u in zip(ebit, used) if u > 0) if any(u > 0 for u in used) else 0.4
     vi.ronic = round(_clamp((w + roce) / 2, w + 0.005, max(0.20, w + 0.005)), 3)
     vi.fade_return_cap = round(max(roce, vi.ronic), 4)
@@ -296,9 +332,19 @@ def _industrial(a: Auto) -> None:
     a.project = Project(rec["name"], rec["sym"], "INR", "crore", hist, Drivers(d), vi, notes=note)
     a.drivers, a.vi = d, vi
 
+    # A lending arm pays its interest inside operating costs, so the cash flows already bear it. Its borrowings must not come off the value a second time.
+    B, L = rec["years"][-1]["B"], its[-1]
+    book = (B.get("LoansNoncurrent") or 0.0) + (B.get("LoansCurrent") or 0.0)
+    debt = L["short_term_debt"] + L["long_term_debt"]
+    if book > 0.15 * (B.get("Assets") or 1e18) and debt > 0 and L["interest_expense"] < 0.05 * debt:
+        vi.lending_debt = round(min(debt, 0.85 * book), 1)
+        a.notes["lending"] = (f"It lends: {crore(book)} of loans given. The interest it pays to fund them is among its costs, not on the interest line, so up to 85% of the loan book "
+                           f"({crore(vi.lending_debt)}) of its borrowings is not taken off again. The other 15% stands for the lending arm’s own capital.")
+        a.caveats.append("It has a lending arm, valued here inside the business. Analysts often value such an arm on its own, as a lender.")
+
     # Minority holders in subsidiaries own a share of the profit, which can be worth far more than the books say.
-    share = [r["nci_share_of_profit"][i] / r["net_income"][i] for i in range(n) if r["net_income"][i] > 0][-3:]
-    mine = _clamp(statistics.fmean(share), 0.0, 0.9) if share else 0.0
+    share = [r["nci_share_of_profit"][i] / r["net_income"][i] for i in range(h.lo if h.since else 0, n) if r["net_income"][i] > 0][-3:]
+    mine = rec["minority"] if rec.get("minority") else _clamp(statistics.fmean(share), 0.0, 0.9) if share else 0.0
     if mine > 0.02:
         try:
             res = run_dcf(forecast(hist, a.project.drivers), vi)
@@ -310,10 +356,11 @@ def _industrial(a: Auto) -> None:
 
     if its[-1]["being_built"] > 0.25 * r["net_ppe"][-1]:
         a.caveats.append(f"{crore(its[-1]['being_built'])} of plant is still being built and earns nothing yet. The rules count its cost but cannot see what it will bring in.")
-    em = [r["ebitda"][i] / r["revenue"][i] for i in range(n)]
+    a.caveats += h.breaks.values()
+    em = [r["ebitda"][i] / r["revenue"][i] for i in range(n) if h.since is None or h.years[i] >= h.since]
     if max(em) - min(em) > 0.10:
-        a.caveats.append(f"Its EBITDA margin has run from {_pc(min(em), 0)} to {_pc(max(em), 0)} in {n} years. The forecast holds an average, and the value turns on whether that average is right.")
-    jumps = [(y, b / c - 1) for y, b, c in zip(ys[1:], sales[1:], sales) if c > 0 and not -0.3 < b / c - 1 < 0.6]
+        a.caveats.append(f"Its EBITDA margin has run from {_pc(min(em), 0)} to {_pc(max(em), 0)} in {len(em)} years. The forecast holds an average, and the value turns on whether that average is right.")
+    jumps = [(y, x - 1) for y, x in grew if not -0.3 < x - 1 < 0.6]
     if jumps:
         a.caveats.append(f"Sales {'rose' if jumps[-1][1] > 0 else 'fell'} {_pc(abs(jumps[-1][1]), 0)} in {_fy(jumps[-1][0])}, which usually means a purchase, a sale or a restart rather than ordinary growth.")
     if raw < 0:
@@ -321,7 +368,7 @@ def _industrial(a: Auto) -> None:
     if any(x < 0 for x in r["net_income"][-3:]):
         bad = [_fy(y) for y, x in zip(h.years, r["net_income"]) if x < 0]
         a.caveats.append(f"It made a loss in {_list(bad)}.")
-    eb = statistics.fmean(r["ebitda"][-3:])
+    eb = statistics.fmean(r["ebitda"][lo:])
     if eb > 0 and r["total_debt"][-1] / eb > 5:
         a.caveats.append(f"It owes {r['total_debt'][-1] / eb:.0f} times a year's EBITDA. Small changes in the business move the shares a lot.")
     if rec.get("industry") in ("Realty",):

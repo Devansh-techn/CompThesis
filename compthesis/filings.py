@@ -129,6 +129,14 @@ class Unusable(ValueError):
     """The filing cannot feed a model; the message says why, in words a reader can use."""
 
 
+def minority(P: Dict[str, float], B: Dict[str, float], pat: float, equity: float) -> float:
+    """Profit that belongs to minority holders. Some companies type the whole profit on this line, so the balance sheet or the owners' line has to bear it out."""
+    nci, own = P.get("ProfitOrLossAttributableToNonControllingInterests") or 0.0, P.get("ProfitOrLossAttributableToOwnersOfParent")
+    if abs(B.get("NonControllingInterest") or 0.0) > 0.001 * abs(equity):
+        return nci
+    return nci if own is not None and abs(own + nci - pat) <= 0.01 * abs(pat) and abs(own) >= 0.5 * abs(pat) else 0.0
+
+
 def ordinary(P: Dict[str, float], B: Dict[str, float]) -> Tuple[Dict[str, float], List[Tuple[str, float, float]]]:
     """Companies that report under Ind AS schedule III. Returns the line items and the tie-outs (label, ours, reported)."""
     p, b = _get(P), _get(B)
@@ -175,7 +183,7 @@ def ordinary(P: Dict[str, float], B: Dict[str, float]) -> Tuple[Dict[str, float]
     borrow = p("ProceedsFromBorrowingsClassifiedAsFinancingActivities", "ProceedsFromIssuingDebenturesNotesBondsEtc") - p("RepaymentsOfBorrowingsClassifiedAsFinancingActivities")
     div = p("DividendsPaidClassifiedAsFinancingActivities")
     items = dict(revenue=rev, cogs=goods, sga=other + staff, depreciation=dep, other_income=oth, interest_expense=fin, share_of_associates=assoc,
-                 exceptional_items=one_off, tax_expense=tax, nci_share_of_profit=p("ProfitOrLossAttributableToNonControllingInterests"),
+                 exceptional_items=one_off, tax_expense=tax, nci_share_of_profit=minority(P, B, pat, equity),
                  cash=cash, investments=inv, receivables=rec, inventory=stock, other_current_assets=oca, net_ppe=ppe, goodwill=good, investments_in_associates=assoc_bs,
                  other_noncurrent_assets=onca, payables=pay_c + pay_n, other_current_liabilities=ocl, short_term_debt=st, long_term_debt=lt, lease_liabilities=nc_fin,
                  other_noncurrent_liabilities=oncl, equity=equity, minority_interest=b("NonControllingInterest"),

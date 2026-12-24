@@ -9,7 +9,7 @@ export type CompanyListItem = Partial<Result> & {
 }
 
 export type Row = { label: string; vals: (number | null)[]; f?: string; s?: 'total' | 'memo' | 'check'; note?: string; feeds?: string | null; id?: string }
-export type Grid2 = { title: string; cols: string[]; fc: number | null; rows: Row[]; fs?: string[]; sources?: { year: number; text: string; url: string | null }[] }
+export type Grid2 = { title: string; cols: string[]; fc: number | null; rows: Row[]; fs?: string[]; sources?: { year: number; text: string; url: string | null; fix?: boolean }[] }
 export type Driver = { key: string; label: string; f: string; step?: number; hist: (number | null)[]; vals: number[]; model: number[]; note: string; locked?: boolean }
 export type Input = { key: string; label: string; f: string; step: number; val: number; model: number; note: string }
 export type Line = { label: string; v: number; f: string; total?: boolean; note?: string }
@@ -20,7 +20,7 @@ export type Prices = { date: string; close: number; index: number | null }[]
 export type Implied = { label: string; low: number; mid: number; high: number }
 
 /** The company in one minute: yearly series, every ₹100, and plain questions. Reported figures only, so it never moves with a case. */
-export type Mini = { key: string; title: string; years: number[]; vals: (number | null)[]; f: string; kind: 'bars' | 'line'; line: string; other?: (number | null)[]; names?: [string, string] }
+export type Mini = { key: string; title: string; years: number[]; vals: (number | null)[]; f: string; kind: 'bars' | 'line'; line: string; other?: (number | null)[]; names?: [string, string]; breaks?: number[]; why?: string }
 export type Hundred = { year: number; first: number | null; parts: { key: string; label: string; now: number; then: number | null }[]; profit: number; profit_then: number | null; from_sales: number; word: string }
 export type Ask = { group: string; q: string; short: string; ok: boolean; a: string; rule: string }
 export type GlanceT = { minute: Mini[]; hundred: Hundred | null; health: Ask[]; mix: { label: string; share: number }[]; mix_year: number }

@@ -1,0 +1,154 @@
+{
+ "lt": {
+  "2025": {
+   "why": "The exchange form was sent with borrowings, equity, trade dues and depreciation left blank. They are filled in from the company's own published results.",
+   "url": "https://www.ltindia.com/media/jw0daem3/2025-05-08-financial-results-for-the-year-ended-march-31-2025.pdf",
+   "P": {
+    "DepreciationDepletionAndAmortisationExpense": 4121.18,
+    "ExceptionalItemsBeforeTax": 474.78,
+    "ShareOfProfitLossOfAssociatesAndJointVenturesAccountedForUsingEquityMethod": -14.06,
+    "ProfitLossForPeriod": 17673.33,
+    "ProfitOrLossAttributableToOwnersOfParent": 15037.11,
+    "ProfitOrLossAttributableToNonControllingInterests": 2636.22
+   },
+   "B": {
+    "PropertyPlantAndEquipment": 16997.58,
+    "CapitalWorkInProgress": 2390.86,
+    "InvestmentProperty": 1658.63,
+    "Goodwill": 8348.48,
+    "OtherIntangibleAssets": 17050.76,
+    "IntangibleAssetsUnderDevelopment": 197.82,
+    "InvestmentsAccountedForUsingEquityMethod": 2318.42,
+    "NoncurrentInvestments": 9126.23,
+    "LoansNoncurrent": 63196.31,
+    "OtherNoncurrentFinancialAssets": 1863.04,
+    "OtherNoncurrentAssets": 7241.38,
+    "TradeReceivablesCurrent": 53713.68,
+    "LoansCurrent": 36494.36,
+    "OtherCurrentFinancialAssets": 5419.89,
+    "OtherCurrentAssets": 75559.83,
+    "CurrentAssets": 245184.27,
+    "NoncurrentAssetsClassifiedAsHeldForSale": 157.44,
+    "EquityShareCapital": 275.04,
+    "OtherEquity": 97380.56,
+    "EquityAttributableToOwnersOfParent": 97655.6,
+    "NonControllingInterest": 17748.08,
+    "Equity": 115403.68,
+    "BorrowingsNoncurrent": 57503.34,
+    "OtherNoncurrentFinancialLiabilities": 2517.42,
+    "ProvisionsNoncurrent": 1124.01,
+    "OtherNoncurrentLiabilities": 594.74,
+    "BorrowingsCurrent": 72056.0,
+    "TradePayablesCurrent": 52459.34,
+    "OtherCurrentFinancialLiabilities": 6857.71,
+    "OtherCurrentLiabilities": 63326.97,
+    "ProvisionsCurrent": 4691.67,
+    "CurrentTaxLiabilities": 2579.21,
+    "Liabilities": 264120.42
+   }
+  }
+ },
+ "coalindia": {
+  "from": 2025,
+  "break": "From FY25 the levies it collects for the government count as sales and as a cost. Before that they were left out of both.",
+  "2025": {
+   "why": "As the company restated it in its FY26 results, so that it can be compared with FY26.",
+   "url": "https://nsearchives.nseindia.com/corporate/COALINDIA_27042026202823_result_final.pdf",
+   "P": {
+    "RevenueFromOperations": 169177.37,
+    "OtherIncome": 9471.99,
+    "Income": 178649.36,
+    "CostOfMaterialsConsumed": 11246.95,
+    "PurchasesOfStockInTrade": 0,
+    "ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade": -2303.44,
+    "EmployeeBenefitExpense": 44846.89,
+    "FinanceCosts": 883.65,
+    "DepreciationDepletionAndAmortisationExpense": 9092.16,
+    "OtherExpenses": 68181.97,
+    "Expenses": 131948.18,
+    "ProfitBeforeExceptionalItemsAndTax": 46701.18,
+    "ProfitBeforeTax": 46701.18,
+    "TaxExpense": 11713.72,
+    "ShareOfProfitLossOfAssociatesAndJointVenturesAccountedForUsingEquityMethod": 462.26,
+    "ProfitLossForPeriod": 35449.72,
+    "ProfitOrLossAttributableToOwnersOfParent": 35505.79,
+    "ProfitOrLossAttributableToNonControllingInterests": -56.06
+   }
+  }
+ },
+ "vedl": {
+  "from": 2026,
+  "minority": 0.4333,
+  "minority_why": "Its accounts give 18.09 rupees a share from the businesses it keeps, on 391 crore shares: 7,073 of 12,480 crore of profit. The rest belongs to minority holders, chiefly in Hindustan Zinc.",
+  "break": "From FY26 its sales leave out the businesses it is splitting off. FY25 is shown the same way; earlier years still include them.",
+  "2025": {
+   "why": "Sales, costs and profit are as the company restated them in its FY26 accounts, without the businesses it is splitting off. The balance sheet and cash flow still include them.",
+   "url": "https://www.vedantalimited.com/vedantaFY26/docs/Consolidated%20Financials.pdf",
+   "P": {
+    "RevenueFromOperations": 62717,
+    "OtherIncome": 1830,
+    "Income": 64547,
+    "CostOfMaterialsConsumed": 23102,
+    "PurchasesOfStockInTrade": 173,
+    "ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade": -695,
+    "EmployeeBenefitExpense": 1722,
+    "FinanceCosts": 4197,
+    "DepreciationDepletionAndAmortisationExpense": 4233,
+    "OtherExpenses": 19837,
+    "Expenses": 52569,
+    "ProfitBeforeExceptionalItemsAndTax": 11979,
+    "ExceptionalItemsBeforeTax": -351,
+    "ProfitBeforeTax": 11628,
+    "TaxExpense": 2352,
+    "ProfitLossFromDiscontinuedOperationsAfterTax": 11259,
+    "ProfitLossForPeriod": 20535,
+    "ProfitOrLossAttributableToOwnersOfParent": 14988,
+    "ProfitOrLossAttributableToNonControllingInterests": 5547
+   }
+  }
+ },
+ "icicibank": {
+  "2024": {
+   "why": "The exchange form adds minority shareholders to reserves. The bank's published balance sheet shows them apart.",
+   "url": "https://www.icici.bank.in/content/dam/icicibank/india/managed-assets/docs/about-us/2026/financial-results-march-31-2026.pdf",
+   "minority": 13888.42
+  },
+  "2025": {
+   "why": "The exchange form adds minority shareholders to reserves. The bank's published balance sheet shows them apart.",
+   "url": "https://www.icici.bank.in/content/dam/icicibank/india/managed-assets/docs/about-us/2026/financial-results-march-31-2026.pdf",
+   "minority": 14836.74
+  },
+  "2026": {
+   "why": "The exchange form adds minority shareholders to reserves. The bank's published balance sheet shows them apart.",
+   "url": "https://www.icici.bank.in/content/dam/icicibank/india/managed-assets/docs/about-us/2026/financial-results-march-31-2026.pdf",
+   "minority": 16510.96
+  }
+ },
+ "sbin": {
+  "2024": {
+   "why": "The exchange form adds minority shareholders to reserves. The bank's published balance sheet shows them apart.",
+   "url": "https://sbi.bank.in/corporate/SBIAR2425/pdf/SBI-AR-2025-Consolidated%20Financial.pdf",
+   "minority": 15617.96
+  },
+  "2025": {
+   "why": "The exchange form adds minority shareholders to reserves. The bank's published balance sheet shows them apart.",
+   "url": "https://sbi.bank.in/corporate/SBIAR2425/pdf/SBI-AR-2025-Consolidated%20Financial.pdf",
+   "minority": 18025.84
+  },
+  "2026": {
+   "why": "The exchange form adds minority shareholders to reserves. The bank's published balance sheet shows them apart.",
+   "url": "https://sbi.bank.in/documents/17826/34672/08052026_FINAL+P3D-DFs+MARCH+2026+DTD+08052026.pdf/39a98dfe-94e1-3fcd-31d8-70f5548fad4d?t=1778236878904",
+   "minority": 18768.28
+  }
+ },
+ "hdfcbank": {
+  "2025": {
+   "why": "The exchange form gives the owners’ profit as the profit for the year, then takes the minority share off a second time. The bank’s own results give ₹70,792 crore to its shareholders and ₹2,648 crore to minority holders.",
+   "url": "https://www.hdfcbank.com/personal/about-us/news-room/press-release/2025/q1/financial-results-indian-gaap-for-the-quarter-and-year-ended-march-31-2025",
+   "P": {
+    "ProfitLossForThePeriod": 73440.0,
+    "ProfitLossAfterTaxesMinorityInterestAndShareOfProfitLossOfAssociates": 70792.25
+   }
+  }
+ }
+}

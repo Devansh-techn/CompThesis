@@ -3,7 +3,7 @@ import { api, fmt, type Accounts, type CompanyListItem, type Features } from './
 import { AccountProvider, useAccount } from './account'
 import { Brand } from './brand'
 import { AccountPage, type Mode } from './AccountPage'
-import { CompanyPage, isTab, TABS } from './CompanyPage'
+import { CompanyPage, isTab, tabName } from './CompanyPage'
 import { ExtractView } from './ExtractView'
 import { Finder, useUniverse } from './Finder'
 import { Home } from './Home'
@@ -116,7 +116,7 @@ function Inside({ view, features }: { view: View; features: Features | null }) {
     if (part) part.scrollIntoView(); else window.scrollTo(0, 0)
   }, [view])
   useEffect(() => {
-    const tab = view.kind === 'company' && view.tab !== 'overview' ? ` ${TABS.find(([k]) => k === view.tab)![1].toLowerCase()}` : ''
+    const tab = view.kind === 'company' && view.tab !== 'overview' ? `, ${tabName(view.tab, co?.engine)}` : ''
     document.title = co ? `${co.short_name ?? co.name}${tab}${co.value ? `: ${fmt.inr(co.value)} against ${fmt.price(co.price)}` : ''}, CompThesis`
       : view.kind === 'extract' ? 'Read a filing, CompThesis' : view.kind === 'models' ? 'The models, CompThesis' : 'CompThesis: valuation models for Indian companies, from their filings'
   }, [view, co])

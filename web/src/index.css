@@ -639,3 +639,26 @@ footer { border-top: 1px solid var(--line); padding: 32px 0 56px; color: var(--i
   .asks p { padding-left: 52px; }
   .deal label { font-size: 21px; }
 }
+
+/* ================================================================ the DCF, on the first page */
+.small .why { margin-top: 6px; font-size: 15px; color: var(--ink-3); max-width: 44ch; }
+.built { display: flex; gap: 3px; height: 64px; }
+.built i, .worth dt i { background: var(--data); min-width: 3px; }
+.built .hatch, .worth dt .hatch { background: var(--hatch); box-shadow: inset 0 0 0 1px var(--data); }
+.built .wide, .worth dt .wide { background: none; box-shadow: inset 0 0 0 1px var(--data); }
+.built .pale, .worth dt .pale { background: var(--data-2); }
+.built i { flex-basis: 0; transform: scaleX(0); transform-origin: left; }
+.worth.seen .built i { transform: none; transition: transform 520ms var(--ease); transition-delay: calc(var(--i) * 180ms); }
+.worth dl { display: flex; flex-wrap: wrap; gap: 12px 40px; margin-top: 16px; }
+.worth dt { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 16px; }
+.worth dt i { width: 22px; height: 12px; }
+.worth dd { font-size: 24px; margin-top: 2px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 48px; }
+.facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.facts dt { color: var(--ink-2); }
+.facts dd { font-size: 21px; }
+.doors { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.doors a { text-underline-offset: 4px; }
+.doors .btn { display: inline-flex; align-items: center; background: var(--cover); color: var(--cover-ink); border-color: var(--cover); text-decoration: none; }
+.doors .btn:hover { background: var(--ink-2); }
+@media (max-width: 760px) { .worth dl { flex-direction: column; } .worth dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; } .worth dd { margin: 0; } }

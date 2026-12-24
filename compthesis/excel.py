@@ -673,8 +673,10 @@ def export_workbook(path: str, name: str, ticker: str, unit: str, fin: Financial
     _put(wd, "C37", vi.fade_years, "0", font=BLUE)
     if notes.get("fade_years"):
         _put(wd, "E37", notes["fade_years"])
-    _put(wd, "A38", "Other debt-like items (deducted in bridge)")
-    _put(wd, "C38", vi.other_debt_like, MONEY, font=BLUE)
+    _put(wd, "A38", "Other debt-like items (deducted in bridge)" + (", less a lending arm's borrowings already in costs" if vi.lending_debt else ""))
+    _put(wd, "C38", vi.other_debt_like - vi.lending_debt if vi.lending_debt else vi.other_debt_like, MONEY, font=BLUE)
+    if vi.lending_debt and notes.get("lending"):
+        notes = {**notes, "other_debt_like": notes["lending"]}
     for cell, key in (("E23", "ronic"), ("E24", "associates_method"), ("E38", "other_debt_like")):
         if notes.get(key):
             _put(wd, cell, notes[key])

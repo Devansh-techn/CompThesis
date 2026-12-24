@@ -35,7 +35,36 @@ def _shard(cid: str) -> int:
 @functools.lru_cache(maxsize=8)
 def _load(i: int, base: str) -> Dict:
     p = os.path.join(base, f"{i:02d}.json.gz")
-    return json.loads(gzip.open(p).read()) if os.path.exists(p) else {}
+    recs = json.loads(gzip.open(p).read()) if os.path.exists(p) else {}
+    for cid, fix in _amendments(base).items():
+        if cid in recs:
+            _amend(recs[cid], fix)
+    return recs
+
+
+@functools.lru_cache(maxsize=2)
+def _amendments(base: str) -> Dict:
+    p = os.path.join(base, "amend.json")
+    return json.load(open(p)) if os.path.exists(p) else {}
+
+
+def _amend(rec: Dict, fix: Dict) -> None:
+    """Lines the exchange's form got wrong, left blank, or that the company restated a year later, from the company's own published accounts.
+
+    Each amended year keeps the reason and the link, and the sales it first filed, so growth into that year can still be measured like for like.
+    """
+    rec["from"], rec["break"], rec["minority"] = fix.get("from"), fix.get("break"), fix.get("minority")
+    for y in rec["years"]:
+        f = fix.get(y["end"][:4])
+        if not f:
+            continue
+        y["amended"] = {"why": f["why"], "url": f["url"], "tags": [*f.get("P", {}), *f.get("B", {})]}
+        if "RevenueFromOperations" in f.get("P", {}):
+            y["was"] = y["P"].get("RevenueFromOperations")
+        y["P"], y["B"] = {**y["P"], **f.get("P", {})}, {**y["B"], **f.get("B", {})}
+        if f.get("minority"):
+            y["B"].update(MinorityInterest=f["minority"], ReservesAndSurplus=round(y["B"]["ReservesAndSurplus"] - f["minority"], 2))
+            y["amended"]["tags"] = ["MinorityInterest", "ReservesAndSurplus"]
 
 
 def record(cid: str) -> Optional[Dict]:
@@ -90,6 +119,7 @@ def _filed(rec: Dict) -> List[Dict]:
     """The three statements as the company typed them into the exchange's form."""
     out, ys = [], [y for y in rec["years"]]
     src = [{"year": int(y["end"][:4]), "text": f"{'Consolidated' if rec['basis'] == 'C' else 'Standalone'} results for the year to {_day(y['end'])}{', audited' if y['aud'] == 'A' else ''}", "url": SOURCE + y["url"]} for y in ys]
+    src += [{"year": int(y["end"][:4]), "text": f"Correction to {fy(int(y['end'][:4]))}. {y['amended']['why']}", "url": y["amended"]["url"], "fix": True} for y in ys if y.get("amended")]
     for sec, tags in FORMS[rec["kind"]].items():
         part = "B" if sec == "Balance sheet" else "P"
         rows = [_row(name, [y[part].get(tag) for y in ys], "n0", "total" if total else None) for tag, name, total in tags if any(y[part].get(tag) for y in ys)]
@@ -140,6 +170,9 @@ def _sales_line(a: Auto) -> str:
     ys = [x[0] for x in a.h.early] + a.h.years
     if len(sales) < 2 or not sales[0] or sales[0] <= 0 or sales[-1] <= 0:
         return ""
+    if a.h.breaks:
+        g, n = gl.chain(a.h.links, ys)
+        return "" if g is None else f"Counted the same way, sales grew {_pc(g)} a year over {n} year{'s' if n > 1 else ''}. {' '.join(a.h.breaks.values())}"
     g = (sales[-1] / sales[0]) ** (1 / (len(sales) - 1)) - 1
     return f"{'Sales' if a.h.kind == 'ordinary' else 'Income'} went from {crore(sales[0])} in {fy(ys[0])} to {crore(sales[-1])} in {fy(ys[-1])}, {_pc(g)} a year."
 
@@ -158,11 +191,11 @@ def _story(a: Auto) -> List[Dict]:
             t.append({"title": "Growth", "text": grow})
         if rev > 0:
             pat = L["revenue"] - L["cogs"] - L["sga"] - L["depreciation"] + L["other_income"] - L["interest_expense"] + L["share_of_associates"] - L["exceptional_items"] - L["tax_expense"]
-            t.append({"title": "Profit", "text": f"It kept {_pc(eb[-1] / rev)} of sales as EBITDA in {yr}" + (f", against {_pc(eb[0] / its[0]['revenue'])} in {fy(a.h.years[0])}" if len(its) > 1 and its[0]["revenue"] > 0 else "") + f". Net {'profit' if pat >= 0 else 'loss'} was {crore(abs(pat))}."})
+            t.append({"title": "Profit", "text": f"It kept {_pc(eb[-1] / rev)} of sales as EBITDA in {yr}" + (f", against {_pc(eb[0] / its[0]['revenue'])} in {fy(a.h.years[0])}" if len(its) > 1 and its[0]["revenue"] > 0 and not a.h.since else "") + f". Net {'profit' if pat >= 0 else 'loss'} was {crore(abs(pat))}."})
         debt, liquid = L["short_term_debt"] + L["long_term_debt"] + L["lease_liabilities"], L["cash"] + L["investments"]
         cfo, cap = sum(i["cfo"] for i in its), sum(i["capex"] for i in its)
         yrs = f"over {len(its)} years" if len(its) > 1 else f"in {yr}"
-        t.append({"title": "Cash and debt", "text": f"Operations {'brought in' if cfo >= 0 else 'used up'} {crore(abs(cfo))} {yrs}, and {crore(cap)} went into plant and other assets. It ended {yr} with debt of {crore(debt)} and {crore(liquid)} in cash and investments."})
+        t.append({"title": "Cash and debt", "text": f"Operations {'brought in' if cfo >= 0 else 'used up'} {crore(abs(cfo))} {yrs}, and {crore(cap)} went into plant and other assets. It ended {yr} owing {crore(debt)} in borrowings, leases and other long-term dues, with {crore(liquid)} in cash and investments."})
     else:
         if grow:
             t.append({"title": "Growth", "text": grow})
@@ -217,7 +250,7 @@ def _glance(a: Auto) -> Optional[Dict]:
     else:
         rows, early = gl.lender_rows(h.kind, h.years, h.items, [filed[y]["P"] for y in h.years]), h.early
         cost = a.vi.ke if a.vi is not None else None
-    return gl.glance(h.kind, rows, early, cost, a.rec["years"][-1].get("seg"))
+    return gl.glance(h.kind, rows, early, cost, a.rec["years"][-1].get("seg"), gl.Basis(h.links, h.breaks, h.since, any(y["P"].get(k) for y in a.rec["years"] for k in ("ProfitLossOfMinorityInterest", "ProfitOrLossAttributableToNonControllingInterests"))))
 
 
 def model_cost(a: Auto) -> Optional[float]:
@@ -296,7 +329,7 @@ def _fcff(a: Auto, case: Case, static: bool) -> Dict:
             x["label"] = "Minority interest, at book"
         elif x["label"] == "Other debt-like items":
             x["label"] = "Minority interest, beyond book"
-    out["bridge"] = [x for x in out["bridge"] if x["v"] or x["total"] or "Minority" not in x["label"]]
+    out["bridge"] = [x for x in out["bridge"] if x["v"] or x["total"] or ("Minority" not in x["label"] and "lending" not in x["label"])]
     out["multiples"].update(title="What you pay, and what this value implies", cols=["At the price", "At this value"])
     for x in out["levers"]:
         if x["key"] == "cogs_delta":
@@ -309,6 +342,13 @@ def _fcff(a: Auto, case: Case, static: bool) -> Dict:
     own = next((x for x in index() if x["id"] == rec["id"]), None)
     out["peers"] = _peers(a, own, r["value"])
     sales = out["statements"][0]["rows"][0]["vals"]
+    if a.h.breaks:                    # growth has to be measured like for like
+        g, k = gl.chain(a.h.links, [x[0] for x in a.h.early] + a.h.years)
+        for x in out["needs"]:
+            if "revenue growth" in x["what"]:
+                x["against"] = f"Like for like, {'the last year grew' if k == 1 else f'{k} years averaged'} {_pc(g, 0)}" if g is not None else "No two years count sales the same way"
+        if out["outlook"]:
+            gl.like_for_like(out["outlook"], a.h.links)
     out["checks"] = _ties(a) + _half(a, sales[a.project.hist.n_hist], "Sales") + [c for c in out["checks"] if c["label"] not in ("Cash agrees with the cash flow statement",)]
     n_fig = sum(len(y["P"]) + len(y["B"]) for y in rec["years"])
     ties = [c for c in out["checks"] if c["group"] == "Against the filing"]
