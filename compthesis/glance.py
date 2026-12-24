@@ -151,7 +151,8 @@ def lender_rows(kind: str, years: Sequence[int], items: Sequence[Dict], filed: S
         tax = p.get("TaxExpense") if kind in ("bank", "nbfc") else p.get("ProvisionForTax", p.get("ProvisionsForTaxes"))
         out.append(dict(y=y, income=i.get("income") or 0.0, interest=i.get("finance_cost") or 0.0, claims=i.get("claims") or 0.0, earned=i.get("earned") or 0.0, premium=i.get("premium") or 0.0,
                         running=i.get("opex") or 0.0, provisions=i.get("provisions") or 0.0, tax=tax or 0.0, pat=i["pat"], equity=i["equity"], assets=i.get("total_assets") or 0.0,
-                        loans=i.get("loans") or 0.0, deposits=i.get("deposits") or 0.0, bad=p.get("NonPerformingAssets") if kind == "bank" else None))
+                        loans=i.get("loans") or 0.0, deposits=i.get("deposits") or 0.0, bad=p.get("NonPerformingAssets") if kind == "bank" else None,
+                        whole=i["pat"] + (p.get("ProfitLossOfMinorityInterest") or 0.0)))     # the group's profit: the owners' part, with the minority holders' share added back
     return out
 
 
@@ -178,8 +179,9 @@ def _owes(x: Dict) -> str:
     if x["debt"] < 0.5:
         return f"No debt, {hold}"
     if rest < 0.05 * x["debt"]:
-        return f"Owes {_crore(x['debt'])}, {hold}"
-    return f"Owes {_crore(x['loans'])} in borrowings and {_crore(rest)} in leases and other long-term dues, {hold}" if x["loans"] >= 0.5 else f"Owes {_crore(rest)} in leases and other long-term dues, {hold}"
+        return f"Borrowed {_crore(x['debt'])}, {hold}"
+    more = f"Also owes {_crore(rest)} in leases and other long-term dues"
+    return f"Borrowed {_crore(x['loans'])}, {hold}. {more}" if x["loans"] >= 0.5 else f"No borrowings, {hold}. {more}"
 
 
 def minute(kind: str, rows: Sequence[Dict], early: Sequence[Tuple[int, float, float]] = (), basis: Optional[Basis] = None) -> List[Dict]:
@@ -202,7 +204,7 @@ def minute(kind: str, rows: Sequence[Dict], early: Sequence[Tuple[int, float, fl
         first["line"] = pace
         return [first, _series("profit", "Net profit", pat, earn),
                 _series("free", "Cash left after new plants", free, f"{_crore(abs(tot))} {'left over' if tot >= 0 else 'short'} {f'across {n} years' if n > 1 else 'in the year'}"),
-                _series("debt", "What it owes, against what it holds", [(x["y"], x["debt"]) for x in rows], _owes(L), other=[x["liquid"] for x in rows], names=("Borrowings, leases and long-term dues", "Cash and investments"))]
+                _series("debt", "Borrowings, against cash held", [(x["y"], x["loans"]) for x in rows], _owes(L), other=[x["liquid"] for x in rows], names=("Borrowings", "Cash and investments"))]
     worth = [(x["y"], x["equity"]) for x in rows]
     ret = [(rows[k]["y"], _roe(rows, k)) for k in range(1, n)]
     lent = rows[next((k for k, x in enumerate(rows) if x["loans"]), n):]        # an older form does not split loans out
@@ -213,7 +215,13 @@ def minute(kind: str, rows: Sequence[Dict], early: Sequence[Tuple[int, float, fl
         first = _series("premium", "Premium earned, against claims", [(x["y"], x["earned"]) for x in rows], _pace([(x["y"], x["earned"]) for x in rows]), other=[x["claims"] for x in rows], names=("Premium earned", "Claims"))
     else:
         first = _series("income", "Income", [(x["y"], x["income"]) for x in rows], _pace([(x["y"], x["income"]) for x in rows]))
-    out = [first, _series("profit", "Net profit, the owners’ part" if basis.part else "Net profit", pat, earn), _series("worth", "Net worth", worth, _pace(worth))]
+    # The whole group's profit, as Screener and the company's headline show it; the owners' part is named under it
+    whole = [(x["y"], x.get("whole") if x.get("whole") is not None else x["pat"]) for x in rows]
+    if not any(abs(w - x["pat"]) > 0.01 * abs(x["pat"]) + 0.5 for (_, w), x in zip(whole, rows)):
+        prof = _series("profit", "Net profit", pat, earn)
+    else:
+        prof = _series("profit", "Net profit", [(y, p) for y, _, p in early] + whole, earn + f". {_crore(L['pat'])} of it went to the company’s own shareholders in {_fy(L['y'])}")
+    out = [first, prof, _series("worth", "Net worth", worth, _pace(worth))]
     good = [v for _, v in ret if v is not None]
     if good:
         out.append(_series("return", "Return on net worth", ret, f"{_pc(good[-1])} in {_fy(L['y'])}", "p1", "bars" if len(ret) < 2 else "line"))

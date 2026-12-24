@@ -248,7 +248,8 @@ def _glance(a: Auto) -> Optional[Dict]:
         early = [(y, s, gl.early_profit(filed[y]["P"], p)) for y, s, p in h.early]
         cost = model_cost(a)
     else:
-        rows, early = gl.lender_rows(h.kind, h.years, h.items, [filed[y]["P"] for y in h.years]), h.early
+        rows = gl.lender_rows(h.kind, h.years, h.items, [filed[y]["P"] for y in h.years])
+        early = [(y, s, p + (filed[y]["P"].get("ProfitLossOfMinorityInterest") or 0.0)) for y, s, p in h.early]
         cost = a.vi.ke if a.vi is not None else None
     return gl.glance(h.kind, rows, early, cost, a.rec["years"][-1].get("seg"), gl.Basis(h.links, h.breaks, h.since, any(y["P"].get(k) for y in a.rec["years"] for k in ("ProfitLossOfMinorityInterest", "ProfitOrLossAttributableToNonControllingInterests"))))
 
