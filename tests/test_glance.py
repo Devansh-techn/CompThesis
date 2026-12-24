@@ -157,3 +157,19 @@ def test_older_filings_with_a_mistyped_profit_are_caught():
 def test_the_list_says_how_many_companies_have_a_model():
     u = client.get("/api/universe").json()
     assert u["models"] == sum(r["engine"] != "none" for r in uni.index()) and 0 < u["models"] < len(u["rows"])
+
+
+def test_a_lenders_workbook_works_out_the_same_value(tmp_path):
+    """The residual income workbook, recalculated by a spreadsheet program, lands on the value the page shows."""
+    import shutil
+    import subprocess
+    from openpyxl import load_workbook
+    if not shutil.which("soffice"):
+        pytest.skip("needs LibreOffice")
+    r = client.get("/api/companies/icicibank/files/model")
+    assert r.status_code == 200 and "spreadsheetml" in r.headers["content-type"]
+    p = tmp_path / "m.xlsx"
+    p.write_bytes(r.content)
+    subprocess.run(["soffice", "--headless", "--calc", "--convert-to", "xlsx:Calc MS Excel 2007 XML", "--outdir", str(tmp_path / "o"), str(p)], check=True, capture_output=True, timeout=180)
+    v = load_workbook(tmp_path / "o" / "m.xlsx", data_only=True)["Valuation"]["B36"].value
+    assert v == pytest.approx(_get("icicibank")["result"]["value"], abs=0.01)

@@ -126,7 +126,7 @@ def _by_rule(cid: str) -> bool:
 @lru_cache(maxsize=64)
 def _built(cid: str) -> Dict:
     w = universe.workspace(cid)
-    w["files"] = {k: None for k in NAMES} | ({"model": f"/api/companies/{cid}/files/model"} if w["engine"] == "fcff" else {})
+    w["files"] = {k: None for k in NAMES} | ({"model": f"/api/companies/{cid}/files/model"} if w["engine"] in ("fcff", "equity") and w["result"]["value"] is not None else {})
     return w
 
 

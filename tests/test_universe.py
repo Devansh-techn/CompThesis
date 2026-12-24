@@ -173,7 +173,7 @@ def test_workbook_agrees_with_the_page(tmp_path):
     text = " ".join(str(c.value) for ws in wb for row in ws.iter_rows() for c in row if isinstance(c.value, str))
     assert '"BUY"' not in text and '"SELL"' not in text and "Nobody has reviewed it" in text
     assert client.get(f"/api/companies/{CASH[0]}/files/report").status_code == 404
-    assert client.get(f"/api/companies/{LEND[0]}/files/model").status_code == 404
+    assert client.get(f"/api/companies/{LEND[0]}/files/model").status_code == 200
 
 
 def test_bad_cases_say_what_is_wrong():

@@ -215,7 +215,7 @@ function Overview({ pub, m, mine, name, id }: P & { id: string }) {
   return (
     <>
       {g && <Minute g={g} name={name} />}
-      {m.bridge.length > 0 && <Worth m={m} id={id} mine={mine} auto={auto} />}
+      {m.bridge.length > 0 && <Worth m={m} id={id} mine={mine} auto={auto} excel={pub.files.model} />}
       {g?.hundred && <Stairs h={g.hundred} />}
       {!!g?.health.length && <Health items={g.health} />}
       {!auto && !!c.thesis?.length && <Section id="thesis" title="Why we say so" note={mine ? 'Written for our own figures. It does not follow your changes.' : undefined}><Thesis headline={c.headline} points={c.thesis} /></Section>}

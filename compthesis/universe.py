@@ -549,6 +549,11 @@ def workbook(cid: str, path: str) -> str:
     from .forecast import forecast
     from .valuation import DEFAULT_SCENARIOS, run_scenarios
     a = model(record(cid) or {"years": [], "listed": "2000-01-01"})
+    if a.engine == "equity":
+        from .equity_excel import export_equity_workbook
+        keys = ("income", "finance_cost", "opex", "provisions", "pat", "equity", "loans", "deposits", "borrowings", "premium", "earned", "claims", "total_assets")
+        hist = {k: [i.get(k) for i in a.h.items] for k in keys}
+        return export_equity_workbook(path, a.rec["name"], a.rec["sym"], a.h.kind, a.h.years, hist, a.drivers, a.vi, a.notes, workspace_of(a)["result"]["value"])
     if a.engine != "fcff":
         raise KeyError(cid)
     p = a.project
