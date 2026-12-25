@@ -22,19 +22,19 @@ M = 1e6
 
 # first tag with a figure for the year wins
 REV = ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet",
-       "SalesRevenueGoodsNet", "RevenuesNetOfInterestExpense"]
+       "SalesRevenueGoodsNet", "RevenuesNetOfInterestExpense", "RegulatedAndUnregulatedOperatingRevenue"]      # the last: utilities such as DTE and Xcel
 COGS = ["CostOfGoodsAndServicesSold", "CostOfRevenue", "CostOfGoodsSold", "CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization", "CostOfServices"]
 OPINC = ["OperatingIncomeLoss"]
 COSTS = ["CostsAndExpenses", "OperatingCostsAndExpenses"]
 DEP = ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization", "DepreciationAmortizationAndAccretionNet", "DepreciationAmortizationAndOther",
-       "DepreciationDepletionAndAmortizationPropertyPlantAndEquipment"]
+       "DepreciationDepletionAndAmortizationPropertyPlantAndEquipment", "UtilitiesOperatingExpenseDepreciationAndAmortization"]
 DEP_PARTS = (["Depreciation", "DepreciationNonproduction"], ["AmortizationOfIntangibleAssets"])
 AMORT = ["AmortizationOfIntangibleAssets", "AmortizationOfAcquiredIntangibleAssets"]
 INT = ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestAndDebtExpense", "InterestExpenseOperating",
        "InterestPaidNet", "InterestPaid"]                # some stopped showing the charge; the cash paid stands in
 TAX = ["IncomeTaxExpenseBenefit"]
 ASSOC = ["IncomeLossFromEquityMethodInvestments"]
-NET = ["NetIncomeLoss"]
+NET = ["NetIncomeLoss", "NetIncomeLossAvailableToCommonStockholdersBasic"]     # Booking types only the second from FY25
 WHOLE = ["ProfitLoss"]
 NCI = ["NetIncomeLossAttributableToNoncontrollingInterest", "MinorityInterestInNetIncomeLossOfConsolidatedEntities"]
 DISC = ["IncomeLossFromDiscontinuedOperationsNetOfTax", "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity"]
@@ -274,7 +274,17 @@ def fin_year(b: Book, end: str):
 
 
 def files_10k_any(g) -> bool:
-    return bool(annual(g, "NetIncomeLoss") or annual(g, "ProfitLoss"))
+    return bool(profit(g))
+
+
+def profit(g):
+    """{year end: (profit, accession, filed)} from 10-Ks: the whole profit, else the owners' net income, else the common
+    shareholders' (some stopped typing the line above it)."""
+    out = {}
+    for t in ("ProfitLoss", "NetIncomeLoss", "NetIncomeLossAvailableToCommonStockholdersBasic"):
+        for k, v in annual(g, t).items():
+            out.setdefault(k, v)
+    return out
 
 
 def shares(dei, g):
@@ -429,14 +439,14 @@ def main() -> None:
         divisor = 1.0
         if files_10k:
             b = Book(g)
-            ends = sorted(set(annual(g, "NetIncomeLoss")) | set(annual(g, "ProfitLoss")))
+            ends = sorted(profit(g))
             ends = [e for e in ends if e >= "2020-06-30"][-5:]
             for e in ends:
                 got = (fin_year if rec["finance"] else year)(b, e)
                 if got is None:
                     continue
                 P, B = got
-                _, accn, filed = annual(g, "NetIncomeLoss").get(e) or annual(g, "ProfitLoss").get(e)
+                _, accn, filed = annual(g, "NetIncomeLoss").get(e) or annual(g, "ProfitLoss").get(e) or profit(g)[e]
                 who = next((old for old, since in PREDECESSOR_UNTIL.items() if old in PREDECESSOR.get(c["cik"], ()) and filed < since), c["cik"])
                 rec["years"].append({"end": e, "P": P, "B": B, "days": 365, "aud": "A",
                                      "url": f"https://www.sec.gov/Archives/edgar/data/{who}/{accn.replace('-', '')}/"})

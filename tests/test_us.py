@@ -144,3 +144,18 @@ def test_a_new_us_listing_is_not_called_foreign():
         r = universe.record(sym)
         if r:
             assert "foreign" not in (r.get("why") or "") and "10-K" in r["why"]
+
+
+def test_utility_revenue_and_common_income_lines_are_read():
+    """DTE and Xcel type sales only as RegulatedAndUnregulatedOperatingRevenue; Booking types FY25 profit only as income
+    available to common shareholders. Each had been left with no full year at all."""
+    from tools.us import build
+    dur = {"RegulatedAndUnregulatedOperatingRevenue": 15814, "NetIncomeLossAvailableToCommonStockholdersBasic": 1459,
+           "UtilitiesOperatingExpenseDepreciationAndAmortization": 1823, "OperatingIncomeLoss": 2374}
+    g = {t: {"units": {"USD": [_fact(v, "10-K")]}} for t, v in dur.items()}
+    g["Assets"] = {"units": {"USD": [_fact(56000, "10-K", start=None)]}}
+    assert build.files_10k_any(g) and list(build.profit(g)) == ["2025-12-31"]
+    P, _ = build.year(build.Book(g), "2025-12-31")
+    assert P["RevenueFromOperations"] == 15814 and P["ProfitLossForPeriod"] == 1459 and P["DepreciationDepletionAndAmortisationExpense"] == 1823
+    g["NetIncomeLoss"] = {"units": {"USD": [_fact(1462, "10-K")]}}                      # the owners' line wins when it is there
+    assert build.profit(g)["2025-12-31"][0] == 1462e6
