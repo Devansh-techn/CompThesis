@@ -38,7 +38,8 @@ I_DISC = ["ProfitLossFromDiscontinuedOperations"]
 I_CFO = ["CashFlowsFromUsedInOperatingActivities"]
 I_CFI = ["CashFlowsFromUsedInInvestingActivities"]
 I_CFF = ["CashFlowsFromUsedInFinancingActivities"]
-I_CAPEX = ["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "PurchaseOfPropertyPlantAndEquipment"]
+I_CAPEX = ["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "PurchaseOfPropertyPlantAndEquipment",
+           "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets"]
 I_SOFT = ["PurchaseOfIntangibleAssetsClassifiedAsInvestingActivities"]
 I_DIV = ["DividendsPaidClassifiedAsFinancingActivities", "DividendsPaid", "DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities"]
 I_CHG = ["IncreaseDecreaseInCashAndCashEquivalentsBeforeEffectOfExchangeRateChanges", "IncreaseDecreaseInCashAndCashEquivalents"]
@@ -51,6 +52,7 @@ I_LTI = ["NoncurrentInvestments", "OtherNoncurrentFinancialAssets"]
 I_REC = ["TradeAndOtherCurrentReceivables", "CurrentTradeReceivables"]
 I_INV = ["Inventories", "CurrentInventories"]
 I_PPE = ["PropertyPlantAndEquipment"]
+I_PPE_ALL = ["PropertyPlantAndEquipmentIncludingRightofuseAssets"]     # plant and leased assets in one line; many file only this
 I_ROU = ["RightofuseAssets"]
 I_INTANG = ["IntangibleAssetsOtherThanGoodwill"]
 I_GOOD = ["Goodwill"]
@@ -129,11 +131,14 @@ def ifrs_year(b, end):
         dep = v(I_DEP_PARTS[0]) + v(I_DEP_PARTS[1])
     op, _ = b.one(I_OP, end)
     pbt_ex = pat + tax - assoc - disc
+    cogs = v(I_COGS)
+    if op is not None and dep > 0.05 * rev and cogs and abs(rev - cogs - op) <= 0.001 * rev:
+        op -= dep        # "operating profit" that is exactly sales less cost of sales is before depreciation (Rogers types its adjusted EBITDA here)
     if op is None:
         op = pbt_ex + fin
     oth = pbt_ex - op + fin
     total = rev - op
-    goods = min(v(I_COGS), total)
+    goods = min(cogs, total)
     other = total - goods - dep
     if other < 0:
         goods, other = max(0.0, goods + other), 0.0
@@ -168,7 +173,7 @@ def ifrs_year(b, end):
     Bd = {"Assets": assets, "EquityAndLiabilities": total_el, "Equity": eq, "EquityAttributableToOwnersOfParent": own, "NonControllingInterest": mi,
           "Liabilities": liab if liab is not None else total_el - eq, "CashAndCashEquivalents": w(I_CASH), "CurrentInvestments": w(["CurrentInvestments", "ShorttermInvestments"]),
           "NoncurrentInvestments": w(["NoncurrentInvestments"]), "TradeReceivablesCurrent": w(I_REC), "Inventories": w(I_INV),
-          "PropertyPlantAndEquipment": w(I_PPE) + w(I_ROU), "OtherIntangibleAssets": w(I_INTANG), "Goodwill": w(I_GOOD),
+          "PropertyPlantAndEquipment": b.v(I_PPE_ALL, end, False, None) or w(I_PPE) + w(I_ROU), "OtherIntangibleAssets": w(I_INTANG), "Goodwill": w(I_GOOD),
           "InvestmentsAccountedForUsingEquityMethod": w(I_EQM), "CurrentAssets": w(I_CA), "CurrentLiabilities": w(I_CL), "TradePayablesCurrent": w(I_PAY),
           "BorrowingsCurrent": st, "BorrowingsNoncurrent": lt if lt is not None else 0.0, "OtherNoncurrentFinancialLiabilities": lease if lease is not None else 0.0}
     return P, Bd
@@ -218,7 +223,7 @@ def ads_ratio(cik, accn, cache_dir):
         open(p, "w").write(t)
         time.sleep(0.15)
     titles = re.findall(r"Title of 12\(b\) Security (.{0,200}?)(?= Trading Symbol| Security Exchange| No Trading| Entity | Document | Amendment|$)", t)
-    ads = [x for x in titles if re.search(r"depositary|ADS|ADR", x, re.I)]
+    ads = [x for x in titles if re.search(r"deposit[ao]ry|ADS|ADR", x, re.I)]     # Ecopetrol spells it "Depository"
     if not ads:
         return 1.0 if titles else None
     return _ratio_in(ads) or _ratio_in(_front_page(cik, accn, cache_dir))
@@ -243,7 +248,7 @@ def _front_page(cik, accn, cache_dir):
         open(p, "w").write(t)
         time.sleep(0.2)
     t = open(p).read()
-    return re.findall(r"(?:American Depositary|ADSs?\b|ADRs?\b)[^.;]{0,160}?represent[^.;]{0,120}", t)[:5]
+    return re.findall(r"(?:American Deposit[ao]ry|ADSs?\b|ADRs?\b)[^.;]{0,160}?represent[^.;]{0,120}", t)[:5]
 
 
 def _ratio_in(ads):

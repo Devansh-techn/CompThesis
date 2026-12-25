@@ -29,6 +29,7 @@ COSTS = ["CostsAndExpenses", "OperatingCostsAndExpenses"]
 DEP = ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization", "DepreciationAmortizationAndAccretionNet", "DepreciationAmortizationAndOther",
        "DepreciationDepletionAndAmortizationPropertyPlantAndEquipment", "UtilitiesOperatingExpenseDepreciationAndAmortization"]
 DEP_PARTS = (["Depreciation", "DepreciationNonproduction"], ["AmortizationOfIntangibleAssets"])
+DEP_LAST = ["CostOfGoodsAndServicesSoldDepreciationAndAmortization", "DepletionOfOilAndGasProperties"]     # PSEG and MPLX file it only within cost of sales; Viper as depletion
 AMORT = ["AmortizationOfIntangibleAssets", "AmortizationOfAcquiredIntangibleAssets"]
 INT = ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestAndDebtExpense", "InterestExpenseOperating",
        "InterestPaidNet", "InterestPaid"]                # some stopped showing the charge; the cash paid stands in
@@ -62,12 +63,14 @@ LIAB = ["Liabilities"]
 OWN = ["StockholdersEquity"]
 EQ = ["StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"]
 MIN = ["MinorityInterest"]
-CASH = ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsAndShortTermInvestments", "Cash"]
+CASH = ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "CashCashEquivalentsAndShortTermInvestments", "Cash"]
 STI = ["ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent", "OtherShortTermInvestments"]
 LTI = ["MarketableSecuritiesNoncurrent", "LongTermInvestments", "AvailableForSaleSecuritiesDebtSecuritiesNoncurrent", "OtherLongTermInvestments"]
 REC = ["AccountsReceivableNetCurrent", "ReceivablesNetCurrent", "AccountsNotesAndLoansReceivableNetCurrent"]
 INV = ["InventoryNet", "InventoryFinishedGoodsNetOfReserves"]
 PPE = ["PropertyPlantAndEquipmentNet", "PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization"]
+PPE_ALSO = ["PublicUtilitiesPropertyPlantAndEquipmentNet",                              # a utility's network, often beside a small "other" plant line
+            "PropertyPlantAndEquipmentExcludingLessorAssetUnderOperatingLeaseAfterAccumulatedDepreciation"]    # General Motors: plant apart from cars it leases out
 INTANG = ["IntangibleAssetsNetExcludingGoodwill", "FiniteLivedIntangibleAssetsNet"]
 GOOD = ["Goodwill"]
 EQM = ["EquityMethodInvestments", "LongTermInvestmentsAndReceivablesNet"]
@@ -118,6 +121,11 @@ def instant(g, tag, unit="USD"):
     return out
 
 
+def same_year(a: str, b: str) -> bool:
+    """Two year ends a few days apart are one year, dated once by the calendar and once by its 52- or 53-week end (31 December 2022 and 1 January 2023)."""
+    return 0 < (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days <= 14
+
+
 class Book:
     def __init__(self, g):
         self.g, self.cache = g, {}
@@ -146,6 +154,9 @@ def year(b: Book, end: str):
     if rev is None:
         return None
     op, _ = b.one(OPINC, end)
+    floor = max(b.v(COGS, end), op or 0.0)
+    if rev < floor:                                      # a total smaller than its own cost of sales or operating profit is some part (General Mills: a joint venture's sales)
+        rev = next((x for x in (b.v([t], end, default=None) for t in REV) if x is not None and x >= floor), rev)
     costs, _ = b.one(COSTS, end)
     if costs is not None and costs < b.v(COGS, end):     # some type only one block of costs on this line; a total cannot be smaller than cost of sales
         costs = None
@@ -159,6 +170,8 @@ def year(b: Book, end: str):
     dep, _t = b.one(DEP, end)
     if dep is None:                                      # some file the two halves apart
         dep = v(DEP_PARTS[0]) + v(DEP_PARTS[1])
+    if not dep:
+        dep = v(DEP_LAST)
     if op is None:
         op = rev - costs if costs is not None else pat + tax - assoc - disc + fin
     # Intangibles bought with other companies wear off in the accounts but are never bought again. Their amortisation is
@@ -205,7 +218,7 @@ def year(b: Book, end: str):
         lt = max(0.0, w(LTD_ALL) - w(LTD_CUR))
     B = {"Assets": assets, "EquityAndLiabilities": total, "Equity": eq, "EquityAttributableToOwnersOfParent": own, "NonControllingInterest": mi,
          "Liabilities": liab if liab is not None else total - eq, "CashAndCashEquivalents": w(CASH), "CurrentInvestments": w(STI),
-         "NoncurrentInvestments": w(LTI), "TradeReceivablesCurrent": w(REC), "Inventories": w(INV), "PropertyPlantAndEquipment": w(PPE),
+         "NoncurrentInvestments": w(LTI), "TradeReceivablesCurrent": w(REC), "Inventories": w(INV), "PropertyPlantAndEquipment": max([w(PPE)] + [w([t]) for t in PPE_ALSO]),
          "OtherIntangibleAssets": 0.0 if amort else w(INTANG), "Goodwill": w(GOOD) + (w(INTANG) if amort else 0.0), "InvestmentsAccountedForUsingEquityMethod": w(EQM), "CurrentAssets": w(CA),
          "CurrentLiabilities": w(CL), "TradePayablesCurrent": w(PAY), "BorrowingsCurrent": cur, "BorrowingsNoncurrent": lt + w(LEASE_FIN),
          "OtherNoncurrentFinancialLiabilities": w(LEASE), "EquityShareCapital": w(CAPSTOCK), "OtherEquity": own - w(CAPSTOCK)}
@@ -235,6 +248,7 @@ DEPOS = ["Deposits"]
 FIN_INV = ["AvailableForSaleSecuritiesDebtSecurities", "DebtSecuritiesAvailableForSaleExcludingAccruedInterest", "Investments", "MarketableSecurities"]
 HTM = ["HeldToMaturitySecurities", "DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLoss"]
 DEBT = ["LongTermDebt", "LongTermDebtNoncurrent", "DebtInstrumentCarryingAmount", "SecuredDebt"]
+BARGAIN = ["BusinessCombinationBargainPurchaseGainRecognizedAmount"]     # a failed bank bought for less than its net assets: in profit once, never again
 
 
 def fin_year(b: Book, end: str):
@@ -266,6 +280,8 @@ def fin_year(b: Book, end: str):
          "ProfitLossForPeriod": whole if whole is not None else net + nci, "ProfitOrLossAttributableToOwnersOfParent": common,
          "ProfitOrLossAttributableToNonControllingInterests": nci, "CashFlowsFromUsedInOperatingActivities": v(CFO),
          "CashFlowsFromUsedInInvestingActivities": v(CFI), "CashFlowsFromUsedInFinancingActivities": v(CFF), "DividendsPaidClassifiedAsFinancingActivities": -v(DIV)}
+    if v(BARGAIN):
+        P["BargainPurchaseGain"] = v(BARGAIN)
     B = {"Assets": assets, "EquityAndLiabilities": b.v(TOTAL, end, False, assets), "EquityAttributableToOwnersOfParent": own_common,
          "Equity": eq if eq is not None else own + mi, "NonControllingInterest": mi, "PreferredShares": own - own_common,
          "Loans": b.v(LOANS, end, False), "Investments": b.v(FIN_INV, end, False) + b.v(HTM, end, False), "Deposits": b.v(DEPOS, end, False),
@@ -440,7 +456,8 @@ def main() -> None:
         if files_10k:
             b = Book(g)
             ends = sorted(profit(g))
-            ends = [e for e in ends if e >= "2020-06-30"][-5:]
+            ends = [e for e in ends if e >= "2020-06-30"]
+            ends = [e for e, nxt in zip(ends, ends[1:] + ["9999-12-31"]) if not same_year(e, nxt)][-5:]
             for e in ends:
                 got = (fin_year if rec["finance"] else year)(b, e)
                 if got is None:

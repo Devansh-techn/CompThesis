@@ -78,6 +78,12 @@ def _list(xs: List[str]) -> str:
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
 
+def year_of(end: str) -> int:
+    """The year a filing's year belongs to. A 52- or 53-week year can end in the first days of January; that year is the one before."""
+    y = int(end[:4])
+    return y - 1 if end[5:7] == "01" and int(end[8:10]) <= 7 else y
+
+
 def _fy(y: int) -> str:
     return f"FY{y % 100:02d}"
 
@@ -113,7 +119,7 @@ class History:
 
 def _basis(rec: Dict, h: "History") -> None:
     """Which years can be held against each other. A company that sells or splits off a business leaves it out of the new year's sales but not out of last year's filing."""
-    ys = {int(y["end"][:4]): y for y in rec["years"]}
+    ys = {year_of(y["end"]): y for y in rec["years"]}
     sales = {**{y: s for y, s, _ in h.early}, **{y: (i["revenue"] if h.kind == "ordinary" else i["income"]) for y, i in zip(h.years, h.items)}}
     for y in sorted(sales):
         if y - 1 not in sales:
@@ -134,7 +140,7 @@ def _basis(rec: Dict, h: "History") -> None:
 
 def history(rec: Dict) -> History:
     kind, run, early, out, why = rec["kind"], [], [], [], ""
-    rows = [(int(y["end"][:4]), y) for y in rec["years"]]
+    rows = [(year_of(y["end"]), y) for y in rec["years"]]
     for y, r in rows:
         if r["days"] and not 350 <= r["days"] <= 380:
             out.append(f"{_fy(y)} is left out: that filing covers {r['days']} days, not a year")
@@ -435,8 +441,9 @@ def _financial(a: Auto) -> None:
     rec, h, m, note = a.rec, a.h, a.rec["m"], a.notes
     its, n = h.items, len(h.years)
     bv = [i["equity"] for i in its]
-    roe = [its[k]["pat"] / bv[k - 1] if bv[k - 1] > 0 else None for k in range(1, n)]   # on opening net worth, as the forecast applies it
-    roe = [x for x in roe if x is not None][-3:] if n > 1 else [its[0]["pat"] / bv[0]] if bv[0] > 0 else []
+    earned = [i["pat"] - (i.get("one_off") or 0.0) for i in its]         # a gain on buying a business below its net worth comes once
+    roe = [earned[k] / bv[k - 1] if bv[k - 1] > 0 else None for k in range(1, n)]   # on opening net worth, as the forecast applies it
+    roe = [x for x in roe if x is not None][-3:] if n > 1 else [earned[0] / bv[0]] if bv[0] > 0 else []
     if bv[-1] <= 0 or not roe:
         a.reason = "Its net worth is negative, so there is nothing for a return on net worth to apply to."
         return
@@ -463,6 +470,9 @@ def _financial(a: Auto) -> None:
     a.vi = eqm.EquityInputs(K.rf, beta, K.erp, g, lr, m["price"], m["shares"], roll, dps)
     if r_hist <= 0:
         a.caveats.append("It has lost money on average, so the forecast starts from no profit at all.")
+    gains = [(y, i["one_off"]) for y, i in zip(h.years[-len(roe):], its[-len(roe):]) if i.get("one_off")]
+    if gains:
+        a.caveats.append(f"Profit in {_list([_fy(y) for y, _ in gains])} includes {_list([crore(g) for _, g in gains])} gained on buying a business for less than its net worth. It comes once, so the return on net worth leaves it out.")
     if min(roe) < max(roe) - 0.08:
         a.caveats.append(f"Its return on net worth has run from {_pc(min(roe))} to {_pc(max(roe))}. The forecast starts from the average.")
     a.caveats.append({"bank": "Loan losses are not forecast one by one. A bank with bad loans it has not yet admitted to will look better here than it is.",
