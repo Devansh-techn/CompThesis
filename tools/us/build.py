@@ -358,9 +358,11 @@ def tidy(name: str) -> str:
 
 
 def industry(sic: str) -> str:
+    """A plain sector name for the SEC's industry label (see sectors.py)."""
+    from .sectors import plain
     s = (sic or "").title().replace(", Nec", "").replace(" Nec", "").replace(", Etc.", "").replace("Etc.", "").strip(" ,")
     s = s.replace("Services-", "").replace("Retail-", "Retail, ").replace("Wholesale-", "Wholesale, ")
-    return s or None
+    return plain(s)
 
 
 def main() -> None:

@@ -133,6 +133,22 @@ For accounts, create a Supabase project, set `SUPABASE_URL` and `SUPABASE_KEY` (
 Supabase > Authentication > URL Configuration set the site's address as Site URL and as a redirect URL. Supabase's built-in
 email sender is for testing only; connect your own SMTP before opening sign-up to others.
 
+## Usage counts (no sign-in needed)
+
+There are no accounts to count, so the site counts what people do: a company picked from search, a company page opened,
+and an Excel or PDF file downloaded. Nothing about the person is stored, only the kind, the company id and the time.
+Rows go to the `compthesis_events` table in Supabase through the `compthesis_count()` function; the table itself is
+closed to the public key. `#/stats` shows totals, a chart by day and the most looked-at companies.
+
+Counting is off until two environment variables are set in Vercel (Project, Settings, Environment Variables):
+
+- `COUNT_URL`: the Supabase project URL, such as `https://<project>.supabase.co`
+- `COUNT_KEY`: that project's publishable key
+
+Set `COUNT_OFF=1` to switch it off again. The tests set it, so they never write a row.
+
+A picture of the whole system is in `docs/architecture.html`.
+
 ## Every company (built by rule)
 
 `data/universe/` holds what each company filed with the NSE, line by line in the exchange's own form, with prices, share counts and

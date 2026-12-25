@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { api, fmt, R, unit, NO_CASE, type Case, type CompanyListItem, type Driver, type Lever, type Link, type Model, type Published, type Tab } from './api'
+import { api, fmt, R, unit, NO_CASE, type Case, type CompanyListItem, type Driver, type Lever, type Link, type Model, type Published, type Tab, tally } from './api'
 import { PriceLine, Ranges, YearBars, YearLine } from './charts'
 import { Health, Minute, Outlook, SaleBox, Stairs, Worth } from './Glance'
 import { MODELS } from './models'
@@ -246,8 +246,26 @@ function NoValue({ price, reason, date, links, floor }: { price: number | null; 
     {!!links?.length && <p className="elsewhere">{links.map((l, i) => <span key={l.url}>{i > 0 && ' · '}<a href={l.url} target="_blank" rel="noopener noreferrer">{l.text}</a></span>)}</p>}</div>
 }
 
+// A first visit opens this once; after that it stays shut unless asked for.
+function Guide({ auto }: { auto: boolean }) {
+  const [open] = useState(() => { try { const seen = localStorage.getItem('ct-guide'); localStorage.setItem('ct-guide', '1'); return !seen } catch { return false } })
+  return (
+    <details className="guide" open={open}>
+      <summary>How to read this page</summary>
+      <dl>
+        <div><dt>Value and price</dt><dd>The value is what one share is worth if the company keeps doing what its filings show. The price is what the market paid on the date shown. The gap between them is the story.</dd></div>
+        <div><dt>Rating</dt><dd>It compares the two. A value well above the price reads as cheap, well below as dear. {auto ? 'This page is valued by fixed rules from the filings, so treat it as a first look.' : 'This page was modelled by hand, with each assumption written down.'}</dd></div>
+        <div><dt>The range</dt><dd>No one knows the future, so the bar shows the value under a gloomier and a brighter set of assumptions.</dd></div>
+        <div><dt>The tabs</dt><dd>Read them left to right: what the company reported, the forecast built on it, the valuation, then the cases where you can move the assumptions yourself.</dd></div>
+        <div><dt>Downloads</dt><dd>The Excel file holds every formula, so you can check any number. The PDF is a one-page summary.</dd></div>
+      </dl>
+    </details>
+  )
+}
+
 export function CompanyPage({ id, tab, co, top, localAi }: { id: string; tab: Tab; co: CompanyListItem; top: ReactNode; localAi: boolean }) {
   const [pub, setPub] = useState<Published | null>(null)
+  useEffect(() => { tally('open', id) }, [id])
   const [fatal, setFatal] = useState<string | null>(null)
   const [kase, setKase] = useState<Case>(NO_CASE)
   const [done, setDone] = useState<{ m: Model; of: Case } | null>(null)   // the last case that ran, and what it was run with
@@ -326,6 +344,7 @@ export function CompanyPage({ id, tab, co, top, localAi }: { id: string; tab: Ta
       <main className={`wrap${busy ? ' busy' : ''}`}>
         {fatal && <p className="error" role="alert">{name} did not load: {fatal}</p>}
         {!p && !fatal && <div style={{ height: '80vh' }} aria-busy="true" />}
+        {p && tab === 'overview' && <Guide auto={auto} />}
         {p && (tab === 'overview' ? <Overview {...p} id={id} /> : tab === 'filings' ? (pub?.reported.length ? <Filings {...p} /> : null) : tab === 'analysis' ? <Analysis {...p} localAi={localAi} /> : tab === 'forecast' ? <Forecast {...p} />
           : tab === 'statements' ? <Statements {...p} /> : tab === 'valuation' ? <Valuation {...p} /> : tab === 'cases' ? <Cases {...p} levers={levers} coc={coc} setLever={setLever} reset={reset} /> : tab === 'peers' ? <Peers {...p} /> : <ChecksTab {...p} />)}
         {p && next && <a className="onward" href={`#/company/${id}/${next[0]}`}><span>Next</span><strong className="num">{tab === 'overview' ? 'Start with what the company reported' : tabName(next[0], m?.engine)}</strong></a>}

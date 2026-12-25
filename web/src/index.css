@@ -664,3 +664,22 @@ footer { border-top: 1px solid var(--line); padding: 32px 0 56px; color: var(--i
 .doors .btn { display: inline-flex; align-items: center; background: var(--cover); color: var(--cover-ink); border-color: var(--cover); text-decoration: none; }
 .doors .btn:hover { background: var(--ink-2); }
 @media (max-width: 760px) { .worth dl { flex-direction: column; } .worth dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; } .worth dd { margin: 0; } }
+
+.stats { padding: 32px 0 64px; max-width: 880px; }
+.stats h1 { font-size: 2rem; margin-bottom: 12px; }
+.stats .tally { display: flex; gap: 32px; flex-wrap: wrap; margin: 24px 0; }
+.stats .tally dt { color: var(--ink-2); font-size: 0.9rem; }
+.stats .tally dd { font-size: 2.4rem; margin: 4px 0 0; }
+.stats .days { display: flex; align-items: flex-end; gap: 2px; height: 120px; margin: 24px 0; border-bottom: 1px solid var(--line); }
+.stats .days > div { flex: 1; height: 100%; display: flex; align-items: flex-end; gap: 1px; }
+.stats .days span { flex: 1; min-height: 1px; border-radius: 2px 2px 0 0; }
+.stats .days .o { background: var(--accent); }
+.stats .days .d { background: var(--ink-2); }
+
+/* How to read this page */
+.guide { margin: 32px 0 0; border: 1px solid var(--line); border-radius: 4px; }
+.guide summary { padding: 16px 20px; cursor: pointer; font-weight: 500; }
+.guide summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.guide dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px 32px; padding: 4px 20px 24px; margin: 0; }
+.guide dt { font-weight: 500; margin-bottom: 4px; }
+.guide dd { margin: 0; color: var(--ink-2); line-height: 1.55; max-width: 60ch; }

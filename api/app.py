@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from api import accounts
+from api import accounts, usage
 from compthesis import universe
 from compthesis.workspace import Case, CaseError, company_workspace, is_bank
 
@@ -259,10 +259,31 @@ def _made(cid: str, kind: str) -> Response:
     return Response(body, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
+class CountBody(BaseModel):
+    kind: str = Field(max_length=10)
+    company: str = Field(max_length=40)
+
+
+@app.post("/api/count", status_code=204)
+def count_event(body: CountBody) -> Response:
+    """A company page opened, or a company picked from search. Nothing about the reader is kept."""
+    if body.kind in ("open", "search") and (universe.record(body.company) or body.company in _company_dirs()):
+        usage.count(body.kind, body.company)
+    return Response(status_code=204)
+
+
+@app.get("/api/stats")
+def stats(days: int = 30) -> Dict:
+    """How often company pages were opened and files downloaded, by day and by company."""
+    return usage.counts(days)
+
+
 @app.get("/api/companies/{cid}/files/{kind}", dependencies=MEMBERS)
 def download(cid: str, kind: str):
     if kind not in NAMES:
         raise HTTPException(404, "Unknown file")
+    if kind != "cover":
+        usage.count("download", cid, kind)
     if _by_rule(cid):
         return _made(cid, kind)
     path = _file_path(cid, _workspace(cid)["ticker"], kind)

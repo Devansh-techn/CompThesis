@@ -7,12 +7,13 @@ import { CompanyPage, isTab, tabName } from './CompanyPage'
 import { ExtractView } from './ExtractView'
 import { Finder, useUniverse } from './Finder'
 import { Home } from './Home'
+import { Stats } from './Stats'
 import { Chevron } from './icons'
 import { ModelsPage } from './ModelsPage'
 import { Landing } from './Landing'
 import type { Tab } from './api'
 
-type View = { kind: 'home' } | { kind: 'company'; id: string; tab: Tab } | { kind: 'models'; at?: string } | { kind: 'extract' } | { kind: 'account'; mode: Mode }
+type View = { kind: 'home' } | { kind: 'company'; id: string; tab: Tab } | { kind: 'models'; at?: string } | { kind: 'extract' } | { kind: 'account'; mode: Mode } | { kind: 'stats' }
 
 function parse(hash: string): View {
   const h = hash.replace(/^#\/?/, '')
@@ -20,6 +21,7 @@ function parse(hash: string): View {
   if (page === 'company' && a) return { kind: 'company', id: a, tab: isTab(b) ? b : 'overview' }
   if (page === 'models') return { kind: 'models', at: a }
   if (h === 'extract') return { kind: 'extract' }
+  if (h === 'stats') return { kind: 'stats' }
   if (h === 'sign-in' || h === 'sign-up' || h === 'forgot' || h === 'reset') return { kind: 'account', mode: h }
   return { kind: 'home' }
 }
@@ -40,7 +42,7 @@ function Me() {
   const acc = useAccount(), menu = useMenu(), p = acc.person
   if (!p) return null
   const out = () => { void acc.signOut().then(() => { location.hash = '/' }) }
-  if (p.guest) return acc.enabled ? <a href="#/sign-in">Sign in</a> : <button onClick={out}>Leave</button>
+  if (p.guest) return acc.enabled ? <a href="#/sign-in">Sign in</a> : <button onClick={out}>Exit guest view</button>
   return (
     <details className="menu me" ref={menu}>
       <summary aria-label={`Account: ${p.name ?? p.email}`}>{(p.name ?? p.email ?? '').split(/[ @]/)[0]}<Chevron /></summary>
@@ -129,6 +131,7 @@ function Inside({ view, features }: { view: View; features: Features | null }) {
         <div className="cover wait"><div className="wrap">{top}<p className="error" role="alert">The server did not answer ({err}). {/^(localhost|127\.)/.test(location.hostname) ? 'Start it with: uvicorn api.app:app' : 'Wait a minute, then reload the page.'}</p></div></div>
       ) : view.kind === 'home' ? <Home top={top} list={list} />
         : view.kind === 'models' ? <ModelsPage top={top} list={list} extract={!!features?.extract} />
+        : view.kind === 'stats' ? <Stats top={top} />
         : view.kind === 'extract' ? <ExtractView top={top} enabled={features?.extract ?? null} />
           : !co && (!list || (!all && !allErr)) ? <div className="cover wait" aria-busy="true"><div className="wrap">{top}</div></div>
             : !co || co.error ? <div className="cover wait"><div className="wrap">{top}<p className="error" role="alert">{co?.error ? `This company’s model did not load: ${co.error}` : 'There is no company at this address. Search for it by name above.'}</p></div></div>

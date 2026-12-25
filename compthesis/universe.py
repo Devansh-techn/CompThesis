@@ -304,7 +304,7 @@ def _peers(a: Auto, row: Optional[Dict], value: Optional[float]) -> Optional[Dic
             if f(q[0]) > 0:
                 imp.append({"label": lab, "low": _r(f(q[0]), 2), "mid": _r(f(q[1]), 2), "high": _r(f(q[2]), 2)})
     return {"cols": [x[1] for x in keys], "fs": [x[2] for x in keys], "rows": rows, "implied": imp,
-            "note": f"The {len(pick)} companies nearest in market value that {'the SEC codes as' if cc == 'US' else 'the NSE files under'} {ind}. The industry is broad, so some are not true rivals. Prices are of {_day(a.rec['m']['date'])}, results of the last full year. Bars run across the middle half of the group.", "sources": []}
+            "note": f"The {len(pick)} companies nearest in market value that {'sit in' if cc == 'US' else 'the NSE files under'} {ind}. The industry is broad, so some are not true rivals. Prices are of {_day(a.rec['m']['date'])}, results of the last full year. Bars run across the middle half of the group.", "sources": []}
 
 
 def _glance(a: Auto) -> Optional[Dict]:

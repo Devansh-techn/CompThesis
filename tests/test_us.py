@@ -72,3 +72,12 @@ def test_foreign_filers_in_dollars_per_ads():
 def test_foreign_without_a_readable_receipt_ratio_says_so():
     whys = [r.get("why") or "" for r in universe.us_records() if not r.get("m")]
     assert any("depositary receipt" in w for w in whys)
+
+
+def test_sec_labels_read_as_plain_sectors():
+    from tools.us.sectors import plain
+    assert plain("Prepackaged Software") == "Software"
+    assert plain("Retail, Grocery Stores") == "Retail"          # not Mining, though "stores" ends in "ores"
+    assert plain("Wholesale, Hardware & Plumbing & Heating Equipment & Supplies") == "Wholesale"
+    assert plain("National Commercial Banks") == "Banks"
+    assert plain("") is None

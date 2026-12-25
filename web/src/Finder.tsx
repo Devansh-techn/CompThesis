@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { api, fmt, type Row1, type Universe } from './api'
+import { api, fmt, type Row1, type Universe, tally } from './api'
 import { Search } from './icons'
 
 const plain = (s: string) => s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9 ]/g, '')
@@ -36,7 +36,7 @@ export function Finder({ big = false, prices = true, hint, button, onOpen }: Fin
     addEventListener('pointerdown', shut); addEventListener('hashchange', shut)
     return () => { removeEventListener('pointerdown', shut); removeEventListener('hashchange', shut) }
   }, [])
-  const go = (r?: Row1) => { if (r) location.hash = `/company/${r.id}` }
+  const go = (r?: Row1) => { if (r) { tally('search', r.id); location.hash = `/company/${r.id}` } }
   const key = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setOpen(true); setAt((i) => (hits.length ? (i + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length : 0)) }
     else if (e.key === 'Enter') { e.preventDefault(); if (text.trim()) go(hits[at]); else onOpen?.() }
@@ -51,7 +51,7 @@ export function Finder({ big = false, prices = true, hint, button, onOpen }: Fin
       {button && <button className="cta" type="button" onClick={() => { if (hits.length) go(hits[at]); else if (text.trim()) setOpen(true); else onOpen?.() }}>{button}</button>}
       {show && <div className="hits">
         <ul id={`${id}-l`} role="listbox" aria-label="Companies">{hits.map((r, i) => (
-          <li key={r.id} id={`${id}-${i}`} role="option" aria-selected={i === at}><a href={`#/company/${r.id}`} tabIndex={-1} onPointerMove={() => setAt(i)}><span>{r.name}<small>{r.sym}{r.cc === 'US' ? ', US' : ''}{r.ind ? `, ${r.ind}` : ''}</small></span><span className="num">{!prices || r.price == null ? '' : fmt.price(r.price, r.cc)}</span></a></li>))}</ul>
+          <li key={r.id} id={`${id}-${i}`} role="option" aria-selected={i === at}><a href={`#/company/${r.id}`} tabIndex={-1} onClick={() => tally('search', r.id)} onPointerMove={() => setAt(i)}><span>{r.name}<small>{r.sym}{r.cc === 'US' ? ', US' : ''}{r.ind ? `, ${r.ind}` : ''}</small></span><span className="num">{!prices || r.price == null ? '' : fmt.price(r.price, r.cc)}</span></a></li>))}</ul>
         {!hits.length && <p role="status">{err ? `The list did not load (${err}). Reload the page.` : !u ? 'Loading the list' : 'No company matches. Covered: the NSE’s main board and the largest Nasdaq and NYSE companies. Companies listed only on the BSE or the SME board are not.'}</p>}
       </div>}
     </div>
