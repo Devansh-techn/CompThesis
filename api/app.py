@@ -265,9 +265,9 @@ class CountBody(BaseModel):
 
 
 @app.post("/api/count", status_code=204)
-def count_event(body: CountBody) -> Response:
+def count_event(body: CountBody, request: Request) -> Response:
     """A company page opened, or a company picked from search. Nothing about the reader is kept."""
-    if body.kind in ("open", "search") and (universe.record(body.company) or body.company in _company_dirs()):
+    if usage.human(request.headers.get("user-agent")) and body.kind in ("open", "search") and (universe.record(body.company) or body.company in _company_dirs()):
         usage.count(body.kind, body.company)
     return Response(status_code=204)
 
@@ -279,10 +279,10 @@ def stats(days: int = 30) -> Dict:
 
 
 @app.get("/api/companies/{cid}/files/{kind}", dependencies=MEMBERS)
-def download(cid: str, kind: str):
+def download(cid: str, kind: str, request: Request):
     if kind not in NAMES:
         raise HTTPException(404, "Unknown file")
-    if kind != "cover":
+    if kind != "cover" and usage.human(request.headers.get("user-agent")):
         usage.count("download", cid, kind)
     if _by_rule(cid):
         return _made(cid, kind)

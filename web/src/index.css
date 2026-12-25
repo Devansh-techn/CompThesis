@@ -428,7 +428,10 @@ footer { border-top: 1px solid var(--line); padding: 32px 0 56px; color: var(--i
 .no-value { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px 56px; align-items: end; padding: 8px 0 24px; }
 .no-value .num { display: block; font-size: 46px; line-height: 1.1; }
 .no-value span { color: var(--cover-ink-2); }
-.no-value > p:last-child { font-size: 20px; line-height: 1.45; max-width: 60ch; }
+.no-value .why { font-size: 20px; line-height: 1.45; max-width: 60ch; }
+.no-value .figs { display: flex; flex-wrap: wrap; gap: 16px 56px; }
+.no-value.with-floor { grid-template-columns: minmax(0, 1fr); align-items: start; }
+.no-value .note { max-width: 70ch; color: var(--cover-ink-2); }
 
 /* ---------- the worked example on the models page ---------- */
 .story { height: 640vh; }

@@ -147,6 +147,7 @@ export const U = () => CUR.u
 /** Counts a company page opened or picked from search. Sends only the kind and the company; never waits, never fails. */
 export function tally(kind: 'open' | 'search', company: string) {
   try {
+    if (navigator.webdriver) return       // test runs and other automated browsers are not readers
     const body = JSON.stringify({ kind, company })
     if (!navigator.sendBeacon?.('/api/count', new Blob([body], { type: 'application/json' }))) fetch('/api/count', { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => {})
   } catch { /* counting is never worth an error */ }

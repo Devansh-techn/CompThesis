@@ -14,6 +14,12 @@ URL = os.environ.get("COUNT_URL", "").rstrip("/")
 KEY = os.environ.get("COUNT_KEY", "")
 KINDS = ("open", "download", "search")
 CID = re.compile(r"[a-z0-9&._-]{1,40}")
+BOT = re.compile(r"bot|crawl|spider|slurp|headless|preview|python-requests|curl|wget|playwright|lighthouse", re.I)
+
+
+def human(agent: Optional[str]) -> bool:
+    """True unless the browser says it is a crawler, a link preview or a script."""
+    return bool(agent) and not BOT.search(agent)
 
 
 def _rpc(name: str, body: dict, timeout: float):
