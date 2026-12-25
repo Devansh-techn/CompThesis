@@ -50,6 +50,9 @@ def _load(i: int, base: str) -> Dict:
     for cid, x in _interim(base).items():
         if cid in recs and not recs[cid]["years"]:
             recs[cid]["interim"] = x
+    for cid, x in _ptt(base).items():
+        if cid in recs:
+            recs[cid]["ptt"] = x
     for cid, hand in _by_hand(base).items():
         if cid in recs and not recs[cid]["years"]:
             recs[cid].update(basis=hand["basis"], kind=hand["kind"], hand=hand["note"], years=hand["years"])
@@ -70,6 +73,13 @@ def _live() -> Dict:
 def _interim(base: str) -> Dict:
     """The latest half-year or quarter filed with the NSE, for companies with no full year there yet (tools/universe/interim.py)."""
     p = os.path.join(base, "interim.json")
+    return json.load(open(p)) if os.path.exists(p) else {}
+
+
+@functools.lru_cache(maxsize=2)
+def _ptt(base: str) -> Dict:
+    """Companies listed on BSE that trade on the NSE under its "permitted to trade" route, and file nothing with it (tools/universe/ptt.py)."""
+    p = os.path.join(base, "ptt.json")
     return json.load(open(p)) if os.path.exists(p) else {}
 
 

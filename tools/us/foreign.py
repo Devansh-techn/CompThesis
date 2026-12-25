@@ -15,7 +15,7 @@ import urllib.request
 
 from . import build as B
 
-FORMS = ("20-F", "40-F")
+FORMS = ("20-F", "40-F", "10-K")                  # 10-K: a few Canadian companies file it in their own currency (Enbridge, Imperial Oil)
 UA = "CompThesis research devansh.singh.compthesis@gmail.com"
 WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "twelve": 12, "fifteen": 15,
          "twenty": 20, "twenty-five": 25, "thirty": 30, "forty": 40, "fifty": 50, "one hundred": 100, "one-half": 0.5, "one half": 0.5, "a half": 0.5,
@@ -152,10 +152,12 @@ def ifrs_year(b, end):
     w = lambda tags: b.v(tags, end, False)
     assets, _ = b.one(I_ASSETS, end, False)
     eq, _ = b.one(I_EQ, end, False)
-    if not assets or eq is None:
-        return None
     mi = w(I_NCI)
     own, _ = b.one(I_OWN, end, False)
+    if eq is None and own is not None:                   # some tag only the owners' part; with no outside holders it is the whole
+        eq = own + mi
+    if not assets or eq is None:
+        return None
     own = (own if own is not None else eq - mi) - w(I_OTHER_EQ)
     liab, _ = b.one(I_LIAB, end, False)
     total_el = b.v(I_TOTAL, end, False, assets)
@@ -316,14 +318,22 @@ def build(rec, doc, work, fx_cache):
         rec["why"] = "It reports to the SEC as a foreign company, and its yearly figures are not in the SEC's files in a form that can be read."
         return None
     os.makedirs(os.path.join(work, "cover"), exist_ok=True)
+    form = form_of(g, tags, cur, accn)
     ratio = ads_ratio(rec["cik"], accn, os.path.join(work, "cover"))
+    if not ratio and form == "10-K":                     # a 10-K cover with no listed class (registered under 12(g)): the share itself trades
+        ratio = 1.0
     if not ratio:
         rec["why"] = "What trades in New York is a depositary receipt, and its annual report does not say how many of the company's shares stand behind each one."
         return None
     rec["years"] = years
-    rec["foreign"] = {"currency": cur, "fx": fx, "fx_date": fx_day, "ratio": ratio, "basis": "IFRS" if ns == "ifrs-full" else "US GAAP",
-                      "form": "40-F" if any(f.get("form", "").startswith("40-F") for t in tags for f in g.get(t, {}).get("units", {}).get(cur, [])) else "20-F"}
+    rec["foreign"] = {"currency": cur, "fx": fx, "fx_date": fx_day, "ratio": ratio, "basis": "IFRS" if ns == "ifrs-full" else "US GAAP", "form": form}
     return ratio
+
+
+def form_of(g, tags, cur, accn):
+    """The form of the latest annual report used: 20-F, 40-F or 10-K."""
+    forms = [f.get("form", "").split("/")[0] for t in tags for f in g.get(t, {}).get("units", {}).get(cur, []) if f.get("accn") == accn]
+    return next((x for x in ("10-K", "40-F", "20-F") if x in forms), "20-F")
 
 
 def shares_from_eps(rec, doc):
