@@ -221,7 +221,7 @@ def ads_ratio(cik, accn, cache_dir):
         open(p, "w").write(t)
         time.sleep(0.15)
     titles = re.findall(r"Title of 12\(b\) Security (.{0,200}?)(?= Trading Symbol| Security Exchange| No Trading| Entity | Document | Amendment|$)", t)
-    ads = [x for x in titles if re.search(r"depositary|ADS|ADR", x, re.I)]
+    ads = [x for x in titles if re.search(r"deposit[ao]ry|ADS|ADR", x, re.I)]     # Ecopetrol spells it "Depository"
     if not ads:
         return 1.0 if titles else None
     return _ratio_in(ads) or _ratio_in(_front_page(cik, accn, cache_dir))
@@ -246,7 +246,7 @@ def _front_page(cik, accn, cache_dir):
         open(p, "w").write(t)
         time.sleep(0.2)
     t = open(p).read()
-    return re.findall(r"(?:American Depositary|ADSs?\b|ADRs?\b)[^.;]{0,160}?represent[^.;]{0,120}", t)[:5]
+    return re.findall(r"(?:American Deposit[ao]ry|ADSs?\b|ADRs?\b)[^.;]{0,160}?represent[^.;]{0,120}", t)[:5]
 
 
 def _ratio_in(ads):

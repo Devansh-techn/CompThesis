@@ -161,3 +161,14 @@ def test_an_operating_profit_equal_to_gross_profit_is_before_depreciation():
     vals["ProfitLossFromOperatingActivities"] = (5001, True)           # a real operating profit is left alone
     P, _ = foreign.ifrs_year(foreign.Book(_ifrs(vals), "CAD"), "2024-12-31")
     assert abs(P["RevenueFromOperations"] - P["CostOfMaterialsConsumed"] - P["OtherExpenses"] - P["DepreciationDepletionAndAmortisationExpense"] - 5001) < 1
+
+
+def test_a_depository_receipt_spelt_with_an_o_is_still_read():
+    """Ecopetrol's cover reads "American Depository Shares ... each representing 20 common shares"; it was taken for one share."""
+    from tools.us import foreign
+    with tempfile.TemporaryDirectory() as t:
+        open(os.path.join(t, "1.txt"), "w").write("Title of 12(b) Security Ecopetrol common shares par value COP 609 per share Trading Symbol EC Security Exchange Name NYSE "
+                                                  "Title of 12(b) Security American Depository Shares (as evidenced by American Depository Receipts), each representing 20 common shares Trading Symbol EC")
+        assert foreign.ads_ratio(1, "0000000000-25-000001", t) == 20
+    rec = universe.record("us-ec")
+    assert rec["foreign"]["ratio"] == 20 and rec["m"]["shares"] < 3000
