@@ -183,3 +183,11 @@ def test_a_bargain_purchase_gain_is_left_out_of_the_return_on_net_worth():
     assert a.drivers["roe"][0] < 0.15
     assert any("comes once" in c for c in a.caveats)
     assert universe.workspace("us-fcnca")["result"]["value"] < 2 * universe.record("us-fcnca")["m"]["price"]
+
+
+def test_cash_filed_only_with_restricted_cash_is_read():
+    """Procter & Gamble, GE, Danaher, Gilead, 3M and some forty others file their cash only as
+    CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents. Read as nil, it was missing from the value and swelled working capital."""
+    for cid in ("us-pg", "us-ge", "us-gild", "us-mmm"):
+        assert all(y["B"]["CashAndCashEquivalents"] > 0 for y in universe.record(cid)["years"]), cid
+    assert universe.record("us-pg")["years"][-1]["B"]["CashAndCashEquivalents"] == 9942
