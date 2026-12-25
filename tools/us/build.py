@@ -357,6 +357,24 @@ def tidy(name: str) -> str:
     return " ".join(out)
 
 
+# New parent companies that took over an older registrant one for one, so the older filings are the same business's history.
+PREDECESSOR = {2115436: (34088,)}                    # ExxonMobil Holdings Corp, from Exxon Mobil Corp (Texas move, 1 July 2026)
+PREDECESSOR_UNTIL = {34088: "2026-07-01"}            # filings before this date were made by the older company
+PREDECESSOR_SIC = {2115436: ("2911", "Petroleum Refining")}
+
+
+def merged(old: dict, new: dict) -> dict:
+    """Facts of the company that was replaced, with the new parent's own facts added after them."""
+    out = {"cik": new.get("cik") or old.get("cik"), "entityName": new.get("entityName") or old.get("entityName"), "facts": {}}
+    for doc in (old, new):
+        for ns, tags in (doc.get("facts") or {}).items():
+            for tag, body in tags.items():
+                t = out["facts"].setdefault(ns, {}).setdefault(tag, {k: v for k, v in body.items() if k != "units"} | {"units": {}})
+                for unit, rows in body.get("units", {}).items():
+                    t["units"].setdefault(unit, []).extend(rows)
+    return out
+
+
 def industry(sic: str) -> str:
     """A plain sector name for the SEC's industry label (see sectors.py)."""
     from .sectors import plain
@@ -380,9 +398,16 @@ def main() -> None:
         fn = f"CIK{c['cik']:010d}.json"
         rec = {"id": "us-" + c["ticker"].lower().replace(".", "-"), "sym": c["ticker"], "name": tidy(sub.get("name") or c["name"]), "industry": industry(sub.get("sicDescription")),
                "listed": None, "basis": "C", "kind": None, "years": [], "cc": "US", "cik": c["cik"], "exchange": c["exchange"]}
+        if not sub.get("sic") and c["cik"] in PREDECESSOR_SIC:
+            sub["sic"], sub["sicDescription"] = PREDECESSOR_SIC[c["cik"]]
+            rec["industry"] = industry(sub["sicDescription"])
         sic = int(sub.get("sic") or 0)
         rec["finance"] = FINANCE.get(sic)
         doc = json.loads(z.read(fn)) if fn in names else {}
+        for old in PREDECESSOR.get(c["cik"], ()):        # a new parent company files little yet; its history is under the company it replaced
+            pf = f"CIK{old:010d}.json"
+            if pf in names:
+                doc = merged(json.loads(z.read(pf)), doc)
         g, dei = facts_of(doc)
         files_10k = bool(g) and files_10k_any(g)
         divisor = 1.0
@@ -395,9 +420,10 @@ def main() -> None:
                 if got is None:
                     continue
                 P, B = got
-                accn = (annual(g, "NetIncomeLoss").get(e) or annual(g, "ProfitLoss").get(e))[1]
+                _, accn, filed = annual(g, "NetIncomeLoss").get(e) or annual(g, "ProfitLoss").get(e)
+                who = next((old for old, since in PREDECESSOR_UNTIL.items() if old in PREDECESSOR.get(c["cik"], ()) and filed < since), c["cik"])
                 rec["years"].append({"end": e, "P": P, "B": B, "days": 365, "aud": "A",
-                                     "url": f"https://www.sec.gov/Archives/edgar/data/{c['cik']}/{accn.replace('-', '')}/"})
+                                     "url": f"https://www.sec.gov/Archives/edgar/data/{who}/{accn.replace('-', '')}/"})
             if not rec["years"]:
                 rec["why"] = "The SEC holds no full-year 10-K figures for it in the standard form."
         elif doc:

@@ -50,3 +50,26 @@ def segments(c):
             if sales > 0 and name and not re.match(r"(?i)(sub ?-?total|total|less|inter|unalloc)", name):
                 out.append([name[:70], round(sales, 2)])
     return out
+
+
+def duty(c, period: str) -> float:
+    """Excise duty inside the year's other expenses, in ₹ crore. Screener and the companies' own results show sales net of it."""
+    lead = "Four" if period == "FourD" else "One"
+    out = 0.0
+    for k, v in c.items():
+        if re.fullmatch(lead + r"Expenses\d+D", k) and re.search(r"(?i)excise", v.get("DescriptionOfOtherExpenses") or ""):
+            try:
+                out += float(v.get("OtherExpenses") or 0) / 1e7
+            except ValueError:
+                pass
+    return round(out, 2)
+
+
+def net_of_duty(P: dict, d: float) -> None:
+    """Take excise duty out of sales and out of costs alike, so profit is unchanged and margins read as reported."""
+    if d <= 0 or not P.get("RevenueFromOperations") or d >= P["RevenueFromOperations"] * 0.6:
+        return
+    P["ExciseDuty"] = d
+    for t in ("RevenueFromOperations", "Income", "OtherExpenses", "Expenses"):
+        if P.get(t) is not None:
+            P[t] = round(P[t] - d, 2)

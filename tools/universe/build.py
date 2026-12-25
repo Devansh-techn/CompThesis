@@ -13,7 +13,7 @@ from compthesis.filings import facts
 from compthesis.universe import SHARDS, _shard
 
 from .common import OUT, at, safe
-from .xbrl import parse, segments, year
+from .xbrl import duty, net_of_duty, parse, segments, year
 
 FORM = (("NONINDAS", "old"), ("NBFC", "nbfc"), ("BANKING", "bank"), ("_LI_", "life"), ("_GI_", "general"))
 POWERS = (2, 3, 5, 7, -2, -3, -5, -7)                # rupees typed in hundreds, thousands, lakh or crore, or the other way round
@@ -99,6 +99,8 @@ def company(sym: str, plan, listing, industry, market, urls):
             break
         P, B, Q, days = year(c)
         pl, bs = facts(rec["kind"], P, B, old=f == "old")
+        if f != "old":
+            net_of_duty(pl, duty(c, "FourD" if P is c.get("FourD") else "OneD"))
         y = {"end": end, "P": pl, "B": bs, "url": url.split("/corporate/")[-1], "days": days, "aud": (P.get("WhetherResultsAreAuditedOrUnaudited") or Q.get("WhetherResultsAreAuditedOrUnaudited") or "")[:1]}
         if half:
             rec["half"] = {k: y[k] for k in ("end", "P", "url", "days")}

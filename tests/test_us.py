@@ -81,3 +81,11 @@ def test_sec_labels_read_as_plain_sectors():
     assert plain("Wholesale, Hardware & Plumbing & Heating Equipment & Supplies") == "Wholesale"
     assert plain("National Commercial Banks") == "Banks"
     assert plain("") is None
+
+
+def test_a_new_parent_keeps_the_history_of_the_company_it_replaced():
+    from tools.us.build import merged
+    old = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [{"end": "2025-12-31", "val": 1}]}}}}}
+    new = {"cik": 2, "facts": {"us-gaap": {"Revenues": {"units": {"USD": [{"end": "2026-09-30", "val": 2}]}}}}}
+    got = merged(old, new)["facts"]["us-gaap"]["Revenues"]["units"]["USD"]
+    assert [r["val"] for r in got] == [1, 2]
