@@ -291,7 +291,8 @@ def download(cid: str, kind: str):
         raise HTTPException(404, "File not generated yet; run the CLI first")
     if kind == "cover":
         return FileResponse(path, headers={"Cache-Control": "private, max-age=3600"})
-    return FileResponse(path, filename=os.path.basename(path))
+    kinds = {".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".pdf": "application/pdf"}
+    return FileResponse(path, filename=os.path.basename(path), media_type=kinds.get(os.path.splitext(path)[1].lower()))
 
 
 @app.get("/api/companies/{cid}/commentary", dependencies=MEMBERS)

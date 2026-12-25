@@ -53,6 +53,7 @@ function Hero({ onOpen, members }: { onOpen: () => void; members: boolean }) {
     let scene: Scene | null = null, alive = true, raf = 0, seen = true, t0 = 0, last = 0, angle = 0, speed = quiet ? 0 : 0.055, push = 0, dropped = quiet, px = 0, py = 0, sx = 0, sy = 0, shown = 0, wide = 0, high = 0, rope = 0, fine = 1, slow = 0, smooth = 0, tries = 0
     const w: number[] = ROOMS.map(() => 0)
     const size = () => {
+      if (!copy.current || !sum.current) return      // the landing page has already gone
       const W = P.clientWidth, H = P.clientHeight, ar = SCENE.w / SCENE.h, m = phone(W), lo = copy.current!.offsetTop + copy.current!.offsetHeight, hi = sum.current!.offsetTop
       const ch = m ? Math.max(200, Math.min((hi - lo - 6) / 0.9, (W / ar) * 1.16)) : Math.min(H * 1.06, (W * 0.6) / ar), cw = ch * ar, d = Math.max(Math.min(devicePixelRatio || 1, 0.8), Math.min(devicePixelRatio || 1, 1.75) * fine)
       const rest = m ? hi - ch * 0.985 : H - ch * 0.992, tall = !m && rest > 0      // a tall window: hang it lower, on a longer string
