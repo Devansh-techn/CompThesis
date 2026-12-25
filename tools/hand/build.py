@@ -8,7 +8,7 @@ import os
 import sys
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "data", "universe", "annual.json")
-IDS = {"timex": ("timex", "S"), "mcx": ("mcx", "C"), "abbott": ("abbotindia", "S"), "bayer": ("bayercrop", "S"), "elantas": ("elantas", "S"), "kovai": ("kovai", "S"), "kennametal": ("kennamet", "S"), "kirlfer": ("kirlfer", "C"), "nirlon": ("nirlon", "S")}
+IDS = {"timex": ("timex", "S"), "mcx": ("mcx", "C"), "abbott": ("abbotindia", "S"), "bayer": ("bayercrop", "S"), "elantas": ("elantas", "S"), "kovai": ("kovai", "S"), "kennametal": ("kennamet", "S"), "kirlfer": ("kirlfer", "C"), "nirlon": ("nirlon", "S"), "hawkins": ("hawkincook", "S")}
 
 if __name__ == "__main__":
     have = json.load(open(OUT))
