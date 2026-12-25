@@ -242,7 +242,7 @@ function Try() {
 function Answers({ members }: { members: boolean }) {
   const [u] = useUniverse(), india = u?.rows.filter((r) => r.cc !== 'US').length, usa = u?.rows.filter((r) => r.cc === 'US').length
   const all = fmt.num(india ?? 2663), us = fmt.num(usa ?? 700), built = fmt.num(u?.models ?? 2647)
-  const qa = [['Which companies can I open?', `All ${all} on the main board of India’s National Stock Exchange, and the ${us} largest companies on Nasdaq and the New York Stock Exchange. ${built} of them have a full model. The rest show why there is no model yet: US banks and insurers, for one, need models of their own.`],
+  const qa = [['Which companies can I open?', `All ${all} on the main board of India’s National Stock Exchange, and the ${us} largest companies on Nasdaq and the New York Stock Exchange. ${built} of them have a full model. The rest show why there is no model yet.`],
     ['Does AI make up the numbers?', 'No. Every figure comes from a filing, from a market price, or from a formula you can read. AI never sets an assumption or a value.'],
     ['What can I change?', 'Any assumption: growth, costs, tax, the cost of capital and more. The whole model works itself out again, and our figures stay on the page beside yours.'],
     ['Can I take a model with me?', `Yes, as an Excel workbook with its formulas live, so you can trace every cell, and as a PDF summary.${members ? ' Downloads need a free account.' : ''}`],

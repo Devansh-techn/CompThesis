@@ -246,13 +246,10 @@ def model(rec: Dict) -> Auto:
         a.reason = f"The last full year it filed is {_fy(h.years[-1])}. That is too old to value it on."
         return a
     if not m or not m.get("shares"):
-        a.reason = "It has not traded in the last two years, so there is no price to compare with."
+        a.reason = rec.get("why") or "It has not traded in the last two years, so there is no price to compare with."
         return a
     if (dt.date.today() - dt.date.fromisoformat(m["date"])).days > 45:
         a.caveats.append(f"The shares last traded on {dt.date.fromisoformat(m['date']).day} {dt.date.fromisoformat(m['date']):%B %Y}.")
-    if rec.get("cc") == "US" and rec.get("finance"):
-        a.reason = f"Its accounts are those of {'an' if rec['finance'][0] in 'aeiou' else 'a'} {rec['finance']}, which need a model of their own. Its figures are shown, but not modelled yet."
-        return a
     if h.kind == "life":
         a.reason = "Life insurers are valued on the profit locked inside policies already sold (embedded value). Companies publish that outside these filings, so a value from net worth alone would mislead."
         return a

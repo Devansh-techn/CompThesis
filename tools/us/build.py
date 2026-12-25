@@ -189,9 +189,10 @@ def year(b: Book, end: str):
     assets, _ = b.one(ASSETS, end, False)
     if not assets:
         return None
-    own = w(OWN)
+    own, _ = b.one(OWN, end, False)
     eq, _ = b.one(EQ, end, False)
     mi = w(MIN)
+    own = own if own is not None else (eq - mi if eq is not None else 0.0)   # some file only the total with outside shareholders
     eq = eq if eq is not None else own + mi
     temp = w(TEMP)                                       # redeemable shares between debt and equity: counted with liabilities
     total = b.v(TOTAL, end, False, assets)
@@ -213,22 +214,95 @@ def year(b: Book, end: str):
     return P, B
 
 
+# Banks, insurers, REITs and other financial companies: on the lender form, valued on net worth and the return on it.
+# Preferred shares are taken out of both, so the value is for common shareholders.
+FIN_REV = ["Revenues", "RevenuesNetOfInterestExpense", "RevenueFromContractWithCustomerExcludingAssessedTax"]
+FIN_INT = ["InterestAndDividendIncomeOperating", "InterestIncomeOperating", "InterestAndFeeIncomeLoansAndLeases"]
+FIN_INTX = ["InterestExpense", "InterestExpenseOperating", "InterestExpenseDeposits"]
+FIN_NONINT = ["NoninterestIncome"]
+FIN_OPEX = ["NoninterestExpense", "OperatingExpenses", "BenefitsLossesAndExpenses", "CostsAndExpenses"]
+FIN_PROV = ["ProvisionForLoanLeaseAndOtherLosses", "ProvisionForLoanAndLeaseLosses", "ProvisionForCreditLosses"]
+PBT = ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+       "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"]
+COMMON_PAT = ["NetIncomeLossAvailableToCommonStockholdersBasic"]
+PREF_DIV = ["PreferredStockDividendsIncomeStatementImpact", "DividendsPreferredStock"]
+PREF = ["PreferredStockValue", "PreferredStockValueOutstanding", "PreferredStockIncludingAdditionalPaidInCapital", "PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount",
+        "PreferredStockLiquidationPreferenceValue"]
+LOANS = ["LoansAndLeasesReceivableNetReportedAmount", "FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss", "LoansAndLeasesReceivableNetOfDeferredIncome"]
+DEPOS = ["Deposits"]
+FIN_INV = ["AvailableForSaleSecuritiesDebtSecurities", "DebtSecuritiesAvailableForSaleExcludingAccruedInterest", "Investments", "MarketableSecurities"]
+HTM = ["HeldToMaturitySecurities", "DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLoss"]
+DEBT = ["LongTermDebt", "LongTermDebtNoncurrent", "DebtInstrumentCarryingAmount", "SecuredDebt"]
+
+
+def fin_year(b: Book, end: str):
+    v = lambda tags, d=True: b.v(tags, end, d)
+    whole, _ = b.one(WHOLE, end)
+    net, _ = b.one(NET, end)
+    if whole is None and net is None:
+        return None
+    nci = v(NCI)
+    net = net if net is not None else whole - nci
+    common, _ = b.one(COMMON_PAT, end)
+    common = common if common is not None else net - v(PREF_DIV)
+    assets, _ = b.one(ASSETS, end, False)
+    own, _ = b.one(OWN, end, False)
+    eq, _ = b.one(EQ, end, False)
+    mi = b.v(MIN, end, False)
+    if own is None and eq is not None:
+        own = eq - mi
+    if not assets or own is None:
+        return None
+    own_common = own - b.v(PREF, end, False)
+    rev, _ = b.one(FIN_REV, end)
+    intr, intx, nonint = v(FIN_INT), v(FIN_INTX), v(FIN_NONINT)
+    if rev is None:
+        rev = intr + nonint
+    pbt, _ = b.one(PBT, end)
+    P = {"RevenueFromOperations": rev, "InterestEarned": intr, "FinanceCosts": intx, "OtherIncome": nonint, "OtherExpenses": v(FIN_OPEX),
+         "ImpairmentOnFinancialInstruments": v(FIN_PROV), "ProfitBeforeTax": pbt if pbt is not None else net + nci + v(TAX), "TaxExpense": v(TAX),
+         "ProfitLossForPeriod": whole if whole is not None else net + nci, "ProfitOrLossAttributableToOwnersOfParent": common,
+         "ProfitOrLossAttributableToNonControllingInterests": nci, "CashFlowsFromUsedInOperatingActivities": v(CFO),
+         "CashFlowsFromUsedInInvestingActivities": v(CFI), "CashFlowsFromUsedInFinancingActivities": v(CFF), "DividendsPaidClassifiedAsFinancingActivities": -v(DIV)}
+    B = {"Assets": assets, "EquityAndLiabilities": b.v(TOTAL, end, False, assets), "EquityAttributableToOwnersOfParent": own_common,
+         "Equity": eq if eq is not None else own + mi, "NonControllingInterest": mi, "PreferredShares": own - own_common,
+         "Loans": b.v(LOANS, end, False), "Investments": b.v(FIN_INV, end, False) + b.v(HTM, end, False), "Deposits": b.v(DEPOS, end, False),
+         "Borrowings": b.v(DEBT, end, False) + b.v(STD, end, False), "CashAndCashEquivalents": b.v(CASH, end, False)}
+    return {k: round(x, 3) for k, x in P.items()}, {k: round(x, 3) for k, x in B.items()}
+
+
+def files_10k_any(g) -> bool:
+    return bool(annual(g, "NetIncomeLoss") or annual(g, "ProfitLoss"))
+
+
 def shares(dei, g):
-    """Shares outstanding on the cover of the latest report, every class added up, in millions."""
-    rows = dei.get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
-    where = "the cover of its latest SEC report"
-    if not rows:                                     # some put each class on the cover separately, which these files leave out
-        rows = g.get("CommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
-        where = "the balance sheet of its latest SEC report"
-    if not rows:                                     # every class apart there too: the average count of the latest quarter
-        rows = [f for f in g.get("WeightedAverageNumberOfDilutedSharesOutstanding", {}).get("units", {}).get("shares", [])
-                if "start" in f and 80 <= (dt.date.fromisoformat(f["end"]) - dt.date.fromisoformat(f["start"])).days <= 100]
-        where = "the average count, after options, in the latest quarter it reported"
-    if not rows:
-        return None, None, None
-    last = max(rows, key=lambda f: (f["end"], f["filed"]))
-    tot = sum(f["val"] for f in rows if f["accn"] == last["accn"] and f["end"] == last["end"])
-    return tot / M, last["end"], where
+    """Shares in issue, in millions, with the date and where it came from.
+
+    The cover of the latest report first, every class added up. Companies with several classes often put each class on
+    the cover separately, which these files leave out, so their cover count can be years old: a count older than a year
+    is not used. Then the balance sheet count, then the average count after options in the latest quarter.
+    """
+    def latest(rows):
+        if not rows:
+            return None
+        last = max(rows, key=lambda f: (f["end"], f["filed"]))
+        return sum(f["val"] for f in rows if f["accn"] == last["accn"] and f["end"] == last["end"]), last["end"]
+
+    newest = max((f["end"] for t in ("Assets", "NetIncomeLoss") for f in g.get(t, {}).get("units", {}).get("USD", [])), default="0")
+    cutoff = (dt.date.fromisoformat(newest) - dt.timedelta(400)).isoformat() if newest != "0" else "0"
+    quarter = [f for f in g.get("WeightedAverageNumberOfDilutedSharesOutstanding", {}).get("units", {}).get("shares", [])
+               if "start" in f and 80 <= (dt.date.fromisoformat(f["end"]) - dt.date.fromisoformat(f["start"])).days <= 100]
+    for rows, where in ((dei.get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", []), "the cover of its latest SEC report"),
+                        (g.get("CommonStockSharesOutstanding", {}).get("units", {}).get("shares", []), "the balance sheet of its latest SEC report"),
+                        (quarter, "the average count, after options, in the latest quarter it reported")):
+        got = latest(rows)
+        if got and got[1] >= cutoff and got[0] > 0:
+            return got[0] / M, got[1], where
+    ni, eps = annual(g, "NetIncomeLoss"), annual(g, "EarningsPerShareDiluted", "USD/shares")
+    both = sorted(set(ni) & set(eps))
+    if both and both[-1] >= cutoff and eps[both[-1]][0] > 0 and ni[both[-1]][0] > 0:    # profit over profit a share, in the latest year
+        return ni[both[-1]][0] / eps[both[-1]][0] / M, both[-1], "its profit over its profit a share after options, in the latest year"
+    return None, None, None
 
 
 def market(px, gspc_weeks, today):
@@ -315,7 +389,7 @@ def main() -> None:
             ends = sorted(set(annual(g, "NetIncomeLoss")) | set(annual(g, "ProfitLoss")))
             ends = [e for e in ends if e >= "2020-06-30"][-5:]
             for e in ends:
-                got = year(b, e)
+                got = (fin_year if rec["finance"] else year)(b, e)
                 if got is None:
                     continue
                 P, B = got
@@ -326,10 +400,12 @@ def main() -> None:
                 forms = {f.get("form") for t in list(g.values())[:40] for u in t.get("units", {}).values() for f in u}
                 rec["why"] = ("It reports to the SEC as a foreign company, on form 20-F or 40-F, not the 10-K these models read." if forms & {"20-F", "40-F", "20-F/A", "6-K"}
                               else "The SEC holds no full-year 10-K figures for it in the standard form.")
-            if rec["finance"]:
-                rec["years"] = []                    # their accounts do not fit the lines an industrial company files
-            rec["kind"] = None if rec["finance"] or not rec["years"] else "ordinary"
+            rec["kind"] = None if not rec["years"] else "nbfc" if rec["finance"] else "ordinary"
             sh, sh_date, sh_src = shares(dei, g)
+            if files_10k_any(g) and not sh:
+                rec["why"] = "Its share count is not in the SEC's files in a form that can be read: it reports each class of shares apart."
+            if c["ticker"] == "BRK-B" and sh:              # counted in class A shares; one class A is 1,500 class B
+                sh, sh_src = sh * 1500, sh_src + ", in class A shares, times 1,500, the class B shares each converts into"
             pxp = os.path.join(work, "px", c["ticker"] + ".json")
             files_10k = bool(annual(g, "NetIncomeLoss") or annual(g, "ProfitLoss"))
             if not files_10k and not rec.get("why"):

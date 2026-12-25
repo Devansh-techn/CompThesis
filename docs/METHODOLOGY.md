@@ -261,7 +261,9 @@ The 700 largest Nasdaq and NYSE companies in the SEC's list of tickers are cover
 - **Leases.** Operating lease liabilities sit on the leases line, as in Indian filings.
 - **Market.** Weekly prices from Yahoo Finance; beta against the S&P 500 over two years, moved a third of the way to 1. Shares from the cover of the latest SEC report, every class added up.
 - **Rates.** Riskless rate: the ten-year Treasury, 4.98% on 18 December 2026. Equity risk premium: Damodaran's implied premium for the S&P 500, 4.62% on 1 December 2026. Tax: 25% (21% federal plus a typical state tax). Long-run growth 5%; growth for ever at most 4%, below the riskless rate.
-- **Not modelled yet.** Banks, insurers, REITs, brokers, asset managers and funds (by SEC industry code), and foreign companies that report on form 20-F or 40-F. Their pages say why.
+- **Banks, insurers, REITs, brokers and asset managers** (by SEC industry code) go on the lender form and are valued on net worth and the return on it, like Indian lenders. Preferred shares are taken out of both profit and net worth, so the value is for common shareholders.
+- **Share counts.** A cover count older than a year is not used: companies with several share classes report each apart, which the SEC's files leave out. Then the balance sheet count, the latest quarter's average after options, or profit over profit a share.
+- **Not modelled.** Foreign companies that report on form 20-F or 40-F, and the few whose share count cannot be read (Visa, Berkshire Hathaway). Their pages say why.
 
 Rebuild: `python -m tools.us.fetch WORK 700`, then `python -m tools.us.build WORK`, then `python -m tools.us.values`.
 

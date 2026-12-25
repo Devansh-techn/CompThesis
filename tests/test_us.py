@@ -34,9 +34,11 @@ def test_india_unchanged():
     assert w["currency"] == "INR" and "₹" in json.dumps(w, ensure_ascii=False)
 
 
-def test_banks_say_why():
+def test_banks_on_net_worth():
     w = universe.workspace("us-jpm")
-    assert w["engine"] == "none" and "bank" in w["reason"]
+    assert w["engine"] == "equity" and w["result"]["value"] > 0
+    rec = universe.record("us-jpm")
+    assert rec["kind"] == "nbfc" and rec["years"][-1]["B"]["PreferredShares"] > 0     # preferred shares kept out of common net worth
 
 
 def test_workbook_and_pdf_in_dollars():
