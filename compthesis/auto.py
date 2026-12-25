@@ -234,8 +234,10 @@ def model(rec: Dict) -> Auto:
         return a
     if not rec["years"]:
         since = dt.date.fromisoformat(rec["listed"])
-        a.reason = (f"It joined the NSE's main board on {since.day} {since:%B %Y} and has not filed a full year of results there yet. Its model builds itself from the first one."
-                    if since >= dt.date(2026, 1, 1) else "The NSE holds no full-year results for it in the standard format.")
+        a.reason = (f"It moved to the NSE's main board on {since.day} {since:%B %Y}. Its results until then were filed with BSE, whose files cannot be read automatically here. "
+                    "Its first full year filed with the NSE, to March 2027, is due by the end of May 2027, and its model builds itself from that. Until then its accounts are on Screener and BSE."
+                    if since >= dt.date(2026, 1, 1) else
+                    "Its results are filed with BSE, not with the NSE in its standard form, and BSE's files cannot be read automatically here. Its accounts are on Screener and BSE.")
         return a
     if not h.years:
         a.reason = f"No model can be built: in the last year on file, {h.why_none}." if h.why_none else "Its latest yearly filing does not cover twelve months, so there is no full year to build on."

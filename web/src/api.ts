@@ -40,7 +40,7 @@ export type Model = {
   peers: { cols: string[]; fs: string[]; rows: Row[]; implied: Implied[]; note: string; sources: { name: string; url: string | null; note: string }[] } | null
   checks: Check[]; chain: Link[]; limits: string[]; warnings: string[]; levers: Lever[]
   sale: Sale | null; outlook: { years: number[]; n_hist: number; rows: OutlookRow[] } | null
-  auto?: boolean; reason?: string | null; caveats?: string[]; place?: { below: number; middle: number; n: number } | null
+  auto?: boolean; reason?: string | null; elsewhere?: { text: string; url: string }[]; caveats?: string[]; place?: { below: number; middle: number; n: number } | null
 }
 
 /** The published model carries everything that does not change with the reader's assumptions as well. */

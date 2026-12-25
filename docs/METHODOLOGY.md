@@ -264,3 +264,13 @@ The 700 largest Nasdaq and NYSE companies in the SEC's list of tickers are cover
 - **Not modelled yet.** Banks, insurers, REITs, brokers, asset managers and funds (by SEC industry code), and foreign companies that report on form 20-F or 40-F. Their pages say why.
 
 Rebuild: `python -m tools.us.fetch WORK 700`, then `python -m tools.us.build WORK`, then `python -m tools.us.values`.
+
+## Companies whose results are filed only with BSE
+
+BSE's files cannot be read automatically here. Their pages say so and link to Screener and BSE instead.
+
+Four of the largest are built by hand from their own annual reports (`data/universe/annual.json`, made by `tools/hand`): MCX, Abbott India, Bayer CropScience and ELANTAS Beck India. Every subtotal is rebuilt from its lines and checked against the printed one before it is stored. Each year links to the report it came from.
+
+- **Deposits.** Bank deposits of over a year count as investments.
+- **Leases.** Right-of-use assets sit with plant.
+- **MCX.** Money it holds for others is counted as debt: members' margins and deposits, the Core Settlement Guarantee Fund, and members' base capital. The cash behind it is not the shareholders'.
