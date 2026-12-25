@@ -248,7 +248,7 @@ def model(rec: Dict) -> Auto:
     if not m or not m.get("shares"):
         a.reason = "It has not traded in the last two years, so there is no price to compare with."
         return a
-    if (dt.date(2026, 12, 23) - dt.date.fromisoformat(m["date"])).days > 30:
+    if (dt.date.today() - dt.date.fromisoformat(m["date"])).days > 45:
         a.caveats.append(f"The shares last traded on {dt.date.fromisoformat(m['date']).day} {dt.date.fromisoformat(m['date']):%B %Y}.")
     if rec.get("cc") == "US" and rec.get("finance"):
         a.reason = f"Its accounts are those of {'an' if rec['finance'][0] in 'aeiou' else 'a'} {rec['finance']}, which need a model of their own. Its figures are shown, but not modelled yet."

@@ -42,6 +42,11 @@ def _shard(cid: str) -> int:
 def _load(i: int, base: str) -> Dict:
     p = os.path.join(base, f"{i:02d}.json.gz")
     recs = json.loads(gzip.open(p).read()) if os.path.exists(p) else {}
+    live = _live()
+    for cid, rec in recs.items():
+        o = live.get(cid)
+        if o and rec.get("m") and o["date"] >= rec["m"]["date"]:
+            rec["m"] = {**rec["m"], **o}
     for cid, hand in _by_hand(base).items():
         if cid in recs and not recs[cid]["years"]:
             recs[cid].update(basis=hand["basis"], kind=hand["kind"], hand=hand["note"], years=hand["years"])
@@ -49,6 +54,13 @@ def _load(i: int, base: str) -> Dict:
         if cid in recs:
             _amend(recs[cid], fix)
     return recs
+
+
+@functools.lru_cache(maxsize=1)
+def _live() -> Dict:
+    """Today's prices, written each weekday by tools/live/update.py: price, date, 52-week range and share count after splits."""
+    p = os.path.join(os.path.dirname(DATA), "live", "prices.json")
+    return json.load(open(p))["co"] if os.path.exists(p) else {}
 
 
 @functools.lru_cache(maxsize=2)
@@ -126,7 +138,9 @@ def middle(cc: str = "IN") -> Optional[float]:
 
 
 def price_date() -> Optional[str]:
-    return _market()["last"]
+    p = os.path.join(os.path.dirname(DATA), "live", "prices.json")
+    live = json.load(open(p)).get("dates", {}).get("IN") if os.path.exists(p) else None
+    return max(filter(None, [live, _market()["last"]]), default=None)
 
 
 def _place(value: Optional[float], price: Optional[float], cc: str = "IN") -> Optional[Dict]:
