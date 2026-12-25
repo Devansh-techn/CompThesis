@@ -345,7 +345,7 @@ export function CompanyPage({ id, tab, co, top, localAi }: { id: string; tab: Ta
       <main className={`wrap${busy ? ' busy' : ''}`}>
         {fatal && <p className="error" role="alert">{name} did not load: {fatal}</p>}
         {!p && !fatal && <div style={{ height: '80vh' }} aria-busy="true" />}
-        {p && tab === 'overview' && <Guide auto={auto} />}
+        {p && tab === 'overview' && drawn && <Guide auto={auto} />}
         {p && (tab === 'overview' ? <Overview {...p} id={id} /> : tab === 'filings' ? (pub?.reported.length ? <Filings {...p} /> : null) : tab === 'analysis' ? <Analysis {...p} localAi={localAi} /> : tab === 'forecast' ? <Forecast {...p} />
           : tab === 'statements' ? <Statements {...p} /> : tab === 'valuation' ? <Valuation {...p} /> : tab === 'cases' ? <Cases {...p} levers={levers} coc={coc} setLever={setLever} reset={reset} /> : tab === 'peers' ? <Peers {...p} /> : <ChecksTab {...p} />)}
         {p && next && <a className="onward" href={`#/company/${id}/${next[0]}`}><span>Next</span><strong className="num">{tab === 'overview' ? 'Start with what the company reported' : tabName(next[0], m?.engine)}</strong></a>}
