@@ -132,7 +132,7 @@ def ifrs_year(b, end):
     op, _ = b.one(I_OP, end)
     pbt_ex = pat + tax - assoc - disc
     cogs = v(I_COGS)
-    if False and op is not None and dep > 0.05 * rev and cogs and abs(rev - cogs - op) <= 0.001 * rev:
+    if op is not None and dep > 0.05 * rev and cogs and abs(rev - cogs - op) <= 0.001 * rev:
         op -= dep        # "operating profit" that is exactly sales less cost of sales is before depreciation (Rogers types its adjusted EBITDA here)
     if op is None:
         op = pbt_ex + fin

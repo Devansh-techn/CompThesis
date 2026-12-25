@@ -147,3 +147,17 @@ def test_ifrs_plant_filed_with_leased_assets_in_one_line_is_read():
     assert Bd["PropertyPlantAndEquipment"] == 25072                   # leased assets are inside it, not added twice
     assert P["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"] == -4100
     assert universe.record("us-nvo")["years"][-1]["B"]["PropertyPlantAndEquipment"] > 10000
+
+
+def test_an_operating_profit_equal_to_gross_profit_is_before_depreciation():
+    """Rogers tags adjusted EBITDA, sales less operating costs, as ProfitLossFromOperatingActivities. Taken for EBIT, depreciation
+    fell out of operating costs and the value came out at five times the price."""
+    from tools.us import foreign
+    vals = {"Revenue": (20604, True), "CostOfSales": (10987, True), "ProfitLossFromOperatingActivities": (9617, True), "DepreciationAndAmortisationExpense": (4616, True),
+            "ProfitLoss": (1734, True), "IncomeTaxExpenseContinuingOperations": (572, True), "FinanceCosts": (2295, True), "Assets": (71411, False), "Equity": (10403, False)}
+    P, _ = foreign.ifrs_year(foreign.Book(_ifrs(vals), "CAD"), "2024-12-31")
+    ebit = P["RevenueFromOperations"] - P["CostOfMaterialsConsumed"] - P["OtherExpenses"] - P["DepreciationDepletionAndAmortisationExpense"]
+    assert abs(ebit - (9617 - 4616)) < 1 and abs(P["OtherIncome"]) < 600
+    vals["ProfitLossFromOperatingActivities"] = (5001, True)           # a real operating profit is left alone
+    P, _ = foreign.ifrs_year(foreign.Book(_ifrs(vals), "CAD"), "2024-12-31")
+    assert abs(P["RevenueFromOperations"] - P["CostOfMaterialsConsumed"] - P["OtherExpenses"] - P["DepreciationDepletionAndAmortisationExpense"] - 5001) < 1
