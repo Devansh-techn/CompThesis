@@ -277,3 +277,11 @@ Four of the largest are built by hand from their own annual reports (`data/unive
 - **Deposits.** Bank deposits of over a year count as investments.
 - **Leases.** Right-of-use assets sit with plant.
 - **MCX.** Money it holds for others is counted as debt: members' margins and deposits, the Core Settlement Guarantee Fund, and members' base capital. The cash behind it is not the shareholders'.
+
+## Companies new to the NSE in 2026
+
+They have filed no full year with the NSE yet, so there is no model. Where they have filed a half-year or a quarter, `tools/universe/interim.py` keeps that balance sheet, and the page shows net worth a share from it. Nothing is annualised. Companies that moved from BSE but still file their results there show only the reason. Every model builds itself from the first full year filed with the NSE, due by the end of May 2027.
+
+## Prices
+
+`.github/workflows/prices.yml` runs every weekday after the US close. It reads the NSE's daily file and Yahoo Finance and writes `data/live/prices.json`: price, 52-week range, and share count after splits and bonuses. It then rebuilds the index and pushes, and Vercel deploys. Results, rates and models are untouched.

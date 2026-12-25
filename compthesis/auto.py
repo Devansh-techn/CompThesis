@@ -234,10 +234,17 @@ def model(rec: Dict) -> Auto:
         return a
     if not rec["years"]:
         since = dt.date.fromisoformat(rec["listed"])
-        a.reason = (f"It moved to the NSE's main board on {since.day} {since:%B %Y}. Its results until then were filed with BSE, whose files cannot be read automatically here. "
-                    "Its first full year filed with the NSE, to March 2027, is due by the end of May 2027, and its model builds itself from that. Until then its accounts are on Screener and BSE."
-                    if since >= dt.date(2026, 1, 1) else
-                    "Its results are filed with BSE, not with the NSE in its standard form, and BSE's files cannot be read automatically here. Its accounts are on Screener and BSE.")
+        it = rec.get("interim")
+        if since >= dt.date(2026, 1, 1) and it:
+            a.reason = (f"It joined the NSE's main board on {since.day} {since:%B %Y}, and has filed results there for part of a year, to "
+                        f"{dt.date.fromisoformat(it['end']).day} {dt.date.fromisoformat(it['end']):%B %Y}, but no full year yet. Its model builds itself from its first full year, "
+                        "due by the end of May 2027. Until then the page shows net worth a share from that latest balance sheet.")
+        elif since >= dt.date(2026, 1, 1):
+            a.reason = (f"It joined the NSE's main board on {since.day} {since:%B %Y} and has filed no results with the NSE since. Where it was listed before, "
+                        "its results are on BSE, whose files cannot be read automatically here. Its model builds itself from its first full year filed with the NSE. "
+                        "Until then its accounts are on Screener and BSE.")
+        else:
+            a.reason = "Its results are filed with BSE, not with the NSE in its standard form, and BSE's files cannot be read automatically here. Its accounts are on Screener and BSE."
         return a
     if not h.years:
         a.reason = f"No model can be built: in the last year on file, {h.why_none}." if h.why_none else "Its latest yearly filing does not cover twelve months, so there is no full year to build on."

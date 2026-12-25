@@ -34,3 +34,8 @@ def test_floor_only_where_no_value():
     w = universe.workspace("us-intc")
     assert w["result"]["value"] is None and w["floor"]["value"] > 0
     assert "floor" not in universe.workspace("tcs")
+
+
+def test_new_listings_show_their_latest_balance_sheet():
+    w = universe.workspace("manipalhos")
+    assert w["result"]["value"] is None and w["floor"]["value"] > 0 and "part of a year" in w["reason"]

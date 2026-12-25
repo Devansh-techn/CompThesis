@@ -47,6 +47,9 @@ def _load(i: int, base: str) -> Dict:
         o = live.get(cid)
         if o and rec.get("m") and o["date"] >= rec["m"]["date"]:
             rec["m"] = {**rec["m"], **o}
+    for cid, x in _interim(base).items():
+        if cid in recs and not recs[cid]["years"]:
+            recs[cid]["interim"] = x
     for cid, hand in _by_hand(base).items():
         if cid in recs and not recs[cid]["years"]:
             recs[cid].update(basis=hand["basis"], kind=hand["kind"], hand=hand["note"], years=hand["years"])
@@ -61,6 +64,13 @@ def _live() -> Dict:
     """Today's prices, written each weekday by tools/live/update.py: price, date, 52-week range and share count after splits."""
     p = os.path.join(os.path.dirname(DATA), "live", "prices.json")
     return json.load(open(p))["co"] if os.path.exists(p) else {}
+
+
+@functools.lru_cache(maxsize=2)
+def _interim(base: str) -> Dict:
+    """The latest half-year or quarter filed with the NSE, for companies with no full year there yet (tools/universe/interim.py)."""
+    p = os.path.join(base, "interim.json")
+    return json.load(open(p)) if os.path.exists(p) else {}
 
 
 @functools.lru_cache(maxsize=2)
@@ -718,16 +728,17 @@ def _floor(rec: Dict) -> Optional[Dict]:
     holds for each share if its assets and debts are taken at the amounts in the accounts.
     """
     m, ys = rec.get("m") or {}, rec.get("years") or []
-    if not ys or not m.get("shares"):
+    last = ys[-1] if ys else rec.get("interim")
+    if not last or not m.get("shares"):
         return None
-    B = ys[-1]["B"]
+    B = last["B"]
     own = B.get("EquityAttributableToOwnersOfParent")
     if own is None:
         own = (B.get("Equity") or 0) - (B.get("NonControllingInterest") or 0)
     if not own or own <= 0:
         return None
     v = own / m["shares"]
-    fy = f"FY{ys[-1]['end'][2:4]}"
+    fy = f"FY{last['end'][2:4]}" if ys else f"{_day(last['end'])}, from its latest results filed with the NSE"
     return {"value": round(v, 2), "equity": round(own, 1), "fy": fy,
             "note": f"Net worth a share at the end of {fy}: what the balance sheet holds for each share, with assets and debts at the amounts in the accounts. "
                     "It is not a value of the business, which the earnings rules could not give."}
