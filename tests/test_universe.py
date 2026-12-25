@@ -182,3 +182,29 @@ def test_bad_cases_say_what_is_wrong():
             r = client.post(f"/api/companies/{cid}/case", json=body)
             assert r.status_code == 422 and r.json()["detail"], (cid, body)
     assert math.isfinite(client.post(f"/api/companies/{LEND[0]}/case", json={"levers": {"roe_delta": 0.01}}).json()["result"]["value"])
+
+
+def test_permitted_to_trade_is_read_from_the_circular_and_the_listing_date():
+    from tools.universe.ptt import pick
+    rows = [{"SYMBOL": "HAWKINCOOK", " ISIN NUMBER": "INE979B01015", " DATE OF LISTING": "20-APR-2026"},
+            {"SYMBOL": "GNRL", " ISIN NUMBER": "INE207H01026", " DATE OF LISTING": "20-APR-2026"},        # new ISIN after a split
+            {"SYMBOL": "LANCER", " ISIN NUMBER": "INE359X01010", " DATE OF LISTING": "14-OCT-2026"},      # named, then listed outright
+            {"SYMBOL": "M&M", " ISIN NUMBER": "INE101A01026", " DATE OF LISTING": "20-APR-2026"}]          # not named
+    got = pick(rows, {"2026-04-20": ("u", {"INE979B01015", "INE207H01018", "INE359X01010"})})
+    assert set(got) == {"hawkincook", "gnrl"} and got["gnrl"]["since"] == "2026-04-20"
+
+
+def test_a_permitted_to_trade_company_is_not_promised_nse_filings():
+    from compthesis.auto import model
+    rec = {"id": "x", "sym": "X", "name": "X", "years": [], "kind": None, "basis": "C", "listed": "2026-04-20",
+           "ptt": {"since": "2026-04-20", "url": "u"}}
+    r = model(rec).reason
+    assert "permitted to trade" in r and "listed on BSE" in r and "files nothing with the NSE" in r
+    assert "joined" not in r and "builds itself" not in r
+    rec.pop("ptt")
+    r = model(rec).reason
+    assert "joined the NSE's main board on 20 April 2026" in r
+    ids = uni._ptt(uni.DATA)
+    if ids:
+        rec = uni.record(next(iter(ids)))
+        assert rec is None or rec.get("ptt")
