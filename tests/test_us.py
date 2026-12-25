@@ -172,3 +172,14 @@ def test_a_depository_receipt_spelt_with_an_o_is_still_read():
         assert foreign.ads_ratio(1, "0000000000-25-000001", t) == 20
     rec = universe.record("us-ec")
     assert rec["foreign"]["ratio"] == 20 and rec["m"]["shares"] < 3000
+
+
+def test_a_bargain_purchase_gain_is_left_out_of_the_return_on_net_worth():
+    """First Citizens booked $9.8bn for buying Silicon Valley Bank below its net worth in FY23. Averaged into its return on
+    net worth, that one gain carried the value to eight times the price."""
+    from compthesis.auto import model
+    a = model(universe.record("us-fcnca"))
+    assert a.h.items[-3]["one_off"] > 9000
+    assert a.drivers["roe"][0] < 0.15
+    assert any("comes once" in c for c in a.caveats)
+    assert universe.workspace("us-fcnca")["result"]["value"] < 2 * universe.record("us-fcnca")["m"]["price"]

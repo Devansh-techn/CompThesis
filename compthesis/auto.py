@@ -436,8 +436,9 @@ def _financial(a: Auto) -> None:
     rec, h, m, note = a.rec, a.h, a.rec["m"], a.notes
     its, n = h.items, len(h.years)
     bv = [i["equity"] for i in its]
-    roe = [its[k]["pat"] / ((bv[k] + bv[k - 1]) / 2) if bv[k] + bv[k - 1] > 0 else None for k in range(1, n)]
-    roe = [x for x in roe if x is not None][-3:] if n > 1 else [its[0]["pat"] / bv[0]] if bv[0] > 0 else []
+    earned = [i["pat"] - (i.get("one_off") or 0.0) for i in its]         # a gain on buying a business below its net worth comes once
+    roe = [earned[k] / ((bv[k] + bv[k - 1]) / 2) if bv[k] + bv[k - 1] > 0 else None for k in range(1, n)]
+    roe = [x for x in roe if x is not None][-3:] if n > 1 else [earned[0] / bv[0]] if bv[0] > 0 else []
     if bv[-1] <= 0 or not roe:
         a.reason = "Its net worth is negative, so there is nothing for a return on net worth to apply to."
         return
@@ -464,6 +465,9 @@ def _financial(a: Auto) -> None:
     a.vi = eqm.EquityInputs(K.rf, beta, K.erp, g, lr, m["price"], m["shares"], roll, dps)
     if r_hist <= 0:
         a.caveats.append("It has lost money on average, so the forecast starts from no profit at all.")
+    gains = [(y, i["one_off"]) for y, i in zip(h.years[-len(roe):], its[-len(roe):]) if i.get("one_off")]
+    if gains:
+        a.caveats.append(f"Profit in {_list([_fy(y) for y, _ in gains])} includes {_list([crore(g) for _, g in gains])} gained on buying a business for less than its net worth. It comes once, so the return on net worth leaves it out.")
     if min(roe) < max(roe) - 0.08:
         a.caveats.append(f"Its return on net worth has run from {_pc(min(roe))} to {_pc(max(roe))}. The forecast starts from the average.")
     a.caveats.append({"bank": "Loan losses are not forecast one by one. A bank with bad loans it has not yet admitted to will look better here than it is.",

@@ -231,7 +231,7 @@ def lender(kind: str, P: Dict[str, float], B: Dict[str, float]) -> Tuple[Dict[st
         eq, ta = b("ShareCapital", "ReservesAndSurplus") - b("DebitBalanceInProfitAndLossAccountShareholdersAccount"), b("ApplicationOfFunds") or b("SourcesOfFunds")   # the total is often filed net of other things
         it = dict(income=p("PremiumEarned", "IncomeFromInvestmentsNet") , premium=p("GrossPremiumsWritten"), earned=p("PremiumEarned"), claims=p("IncurredClaims"),
                   opex=p("OperatingExpensesRelatedToInsuranceBusiness", "NetCommission"), pbt=p("ProfitOrLossBeforeTax"), investments=b("InvestmentsShareholders", "InvestmentsPolicyholders") or b("InvestmentsShareholderFund", "InvestmentsPolicyholdersFund"))
-    it.update(pat=pat, equity=eq, total_assets=ta)
+    it.update(pat=pat, equity=eq, total_assets=ta, one_off=p("BargainPurchaseGain"))
     if not eq:
         raise Unusable("the filing does not show net worth")
     return it, ties

@@ -243,6 +243,7 @@ DEPOS = ["Deposits"]
 FIN_INV = ["AvailableForSaleSecuritiesDebtSecurities", "DebtSecuritiesAvailableForSaleExcludingAccruedInterest", "Investments", "MarketableSecurities"]
 HTM = ["HeldToMaturitySecurities", "DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLoss"]
 DEBT = ["LongTermDebt", "LongTermDebtNoncurrent", "DebtInstrumentCarryingAmount", "SecuredDebt"]
+BARGAIN = ["BusinessCombinationBargainPurchaseGainRecognizedAmount"]     # a failed bank bought for less than its net assets: in profit once, never again
 
 
 def fin_year(b: Book, end: str):
@@ -274,6 +275,8 @@ def fin_year(b: Book, end: str):
          "ProfitLossForPeriod": whole if whole is not None else net + nci, "ProfitOrLossAttributableToOwnersOfParent": common,
          "ProfitOrLossAttributableToNonControllingInterests": nci, "CashFlowsFromUsedInOperatingActivities": v(CFO),
          "CashFlowsFromUsedInInvestingActivities": v(CFI), "CashFlowsFromUsedInFinancingActivities": v(CFF), "DividendsPaidClassifiedAsFinancingActivities": -v(DIV)}
+    if v(BARGAIN):
+        P["BargainPurchaseGain"] = v(BARGAIN)
     B = {"Assets": assets, "EquityAndLiabilities": b.v(TOTAL, end, False, assets), "EquityAttributableToOwnersOfParent": own_common,
          "Equity": eq if eq is not None else own + mi, "NonControllingInterest": mi, "PreferredShares": own - own_common,
          "Loans": b.v(LOANS, end, False), "Investments": b.v(FIN_INV, end, False) + b.v(HTM, end, False), "Deposits": b.v(DEPOS, end, False),
