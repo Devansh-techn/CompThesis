@@ -1,0 +1,39 @@
+# Checks the live site every weekday at 07:13 in Mumbai, three hours after the daily prices job: pages and the API answer,
+# prices are no more than two market days old, every value has a price. Mondays it also looks at every value against its
+# price for a burst of new extreme ones (tools/health.py, docs/outliers.json). On failure it opens a GitHub issue
+# labelled "health", or comments on the open one, and GitHub emails the owner. Run it by hand from the Actions tab.
+name: Site health
+
+on:
+  schedule:
+    - cron: "43 1 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the live site
+        id: health
+        run: |
+          deep=""
+          if [ "$(TZ=Asia/Kolkata date +%u)" = "1" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then deep="--deep"; fi
+          python -m tools.health $deep | tee health.txt
+      - name: Open or update an issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          body="$(printf 'The health check failed on %s.\n\n```\n%s\n```\n\nRun: %s/%s/actions/runs/%s' "$(date -u +%F)" "$(cat health.txt)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+          gh label create health --color B60205 --description "The daily health check failed" 2>/dev/null || true
+          open=$(gh issue list --label health --state open --json number --jq '.[0].number')
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "Site health check failed" --label health --body "$body"; fi
