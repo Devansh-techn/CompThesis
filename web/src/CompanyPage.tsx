@@ -239,8 +239,10 @@ function Overview({ pub, m, mine, name, id }: P & { id: string }) {
 }
 
 /** The band across the top when there is no value to draw: the price, and the reason in plain words. */
-function NoValue({ price, reason, date, links }: { price: number | null; reason?: string | null; date?: string | null; links?: { text: string; url: string }[] }) {
-  return <div className="no-value">{price != null && <p><strong className="num">{fmt.price(price)}</strong><span>Price{date ? ` on ${fmt.date(date)}` : ''}</span></p>}<p>{reason}</p>
+function NoValue({ price, reason, date, links, floor }: { price: number | null; reason?: string | null; date?: string | null; links?: { text: string; url: string }[]; floor?: { value: number; fy: string; note: string } | null }) {
+  return <div className="no-value">{price != null && <p><strong className="num">{fmt.price(price)}</strong><span>Price{date ? ` on ${fmt.date(date)}` : ''}</span></p>}
+    {floor && <p><strong className="num">{fmt.price(floor.value)}</strong><span>Net worth a share, {floor.fy}</span></p>}<p>{reason}</p>
+    {floor && <p className="note">{floor.note}</p>}
     {!!links?.length && <p className="elsewhere">{links.map((l, i) => <span key={l.url}>{i > 0 && ' · '}<a href={l.url} target="_blank" rel="noopener noreferrer">{l.text}</a></span>)}</p>}</div>
 }
 
@@ -307,7 +309,7 @@ export function CompanyPage({ id, tab, co, top, localAi }: { id: string; tab: Ta
           <div><h1>{name}</h1>{tab === 'overview' && <p className="sub">{co.subtitle ?? (auto ? `${co.ticker}${co.sector ? `, ${co.sector}` : ''}` : '')}</p>}</div>
           {full ? drawn && <Verdict rating={rating} upside={upside!} mine={mine} auto={auto} warned={tab === 'overview' && !!pub} /> : drawn ? <p className="gist"><span className="num">{fmt.inr(value)}</span> {mine ? 'your value' : auto ? 'by rule' : 'our value'}, against <span className="num">{fmt.price(price)}</span></p> : price != null && <p className="gist"><span className="num">{fmt.price(price)}</span> price</p>}
         </div>
-        {!drawn ? full && (m || co.price == null ? <NoValue price={price} reason={m?.reason ?? pub?.reason} date={co.price_date} links={pub?.elsewhere} /> : <div style={{ height: 180 }} />)
+        {!drawn ? full && (m || co.price == null ? <NoValue price={price} reason={m?.reason ?? pub?.reason} date={co.price_date} links={pub?.elsewhere} floor={pub?.floor} /> : <div style={{ height: 180 }} />)
           : full ? <ValueRule price={price} value={value} model={pub?.result.value ?? co.value ?? value} auto={auto} low={r?.low ?? co.low} high={r?.high ?? co.high} rangeLabel={r?.low != null || co.low != null ? `${r?.range_label ?? co.range_label} ${fmt.inr(r?.low ?? co.low)} to ${fmt.inr(r?.high ?? co.high)}` : ''} wkLow={mk?.fifty_two_week_low} wkHigh={mk?.fifty_two_week_high} />
           : <CoverageRule price={price} value={value} name={name} ink="var(--cover-ink)" slim max={Math.max(1, value / price)} />}
         {tab === 'overview' ? <Docs files={pub?.files ?? {}} auto={auto} asof={auto ? (co.price_date && drawn ? `Price on ${fmt.date(co.price_date)}` : '') : `${co.sector}, NSE: ${co.ticker}${co.price_date ? `. Price on ${fmt.date(co.price_date)}` : ''}`} /> : <div className="pad" />}

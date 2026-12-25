@@ -28,3 +28,9 @@ def test_mcx_counts_members_money_as_debt():
 def test_other_bse_only_pages_say_where_to_look():
     w = universe.workspace("goldentobc")
     assert "BSE" in w["reason"] and any("screener.in" in l["url"] for l in w["elsewhere"])
+
+
+def test_floor_only_where_no_value():
+    w = universe.workspace("us-intc")
+    assert w["result"]["value"] is None and w["floor"]["value"] > 0
+    assert "floor" not in universe.workspace("tcs")

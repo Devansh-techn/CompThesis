@@ -337,6 +337,8 @@ def workspace(cid: str, case: Optional[Case] = None, static: bool = True) -> Dic
         a = model(rec)
         out = {"none": _none, "fcff": _fcff, "equity": _equity}[a.engine](a, case or Case(), static)
         out["currency"], out["unit"], out["country"] = money.code(), money.unit(), rec.get("cc") or "IN"
+        if out.get("result", {}).get("value") is None:
+            out["floor"] = _floor(rec)
         return money.localise(out)
 
 
@@ -695,7 +697,31 @@ def _summary(rec: Dict) -> Dict:
             row["pb"] = _r(row["mcap"] / own, 2)
             if own + prev > 0:
                 row["roe"] = _r(pat / ((own + prev) / 2), 4)
+    if row["value"] is None:
+        row["floor"] = (_floor(rec) or {}).get("value")
     return row
+
+
+def _floor(rec: Dict) -> Optional[Dict]:
+    """What the shareholders own on the books, a share: the latest net worth over the shares in issue.
+
+    Shown only where the earnings model gives no value. It is not a value of the business: it says what the balance sheet
+    holds for each share if its assets and debts are taken at the amounts in the accounts.
+    """
+    m, ys = rec.get("m") or {}, rec.get("years") or []
+    if not ys or not m.get("shares"):
+        return None
+    B = ys[-1]["B"]
+    own = B.get("EquityAttributableToOwnersOfParent")
+    if own is None:
+        own = (B.get("Equity") or 0) - (B.get("NonControllingInterest") or 0)
+    if not own or own <= 0:
+        return None
+    v = own / m["shares"]
+    fy = f"FY{ys[-1]['end'][2:4]}"
+    return {"value": round(v, 2), "equity": round(own, 1), "fy": fy,
+            "note": f"Net worth a share at the end of {fy}: what the balance sheet holds for each share, with assets and debts at the amounts in the accounts. "
+                    "It is not a value of the business, which the earnings rules could not give."}
 
 
 def workspace_of(a: Auto) -> Dict:

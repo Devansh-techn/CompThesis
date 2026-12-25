@@ -40,7 +40,7 @@ export type Model = {
   peers: { cols: string[]; fs: string[]; rows: Row[]; implied: Implied[]; note: string; sources: { name: string; url: string | null; note: string }[] } | null
   checks: Check[]; chain: Link[]; limits: string[]; warnings: string[]; levers: Lever[]
   sale: Sale | null; outlook: { years: number[]; n_hist: number; rows: OutlookRow[] } | null
-  auto?: boolean; reason?: string | null; elsewhere?: { text: string; url: string }[]; caveats?: string[]; place?: { below: number; middle: number; n: number } | null
+  auto?: boolean; reason?: string | null; floor?: { value: number; equity: number; fy: string; note: string } | null; elsewhere?: { text: string; url: string }[]; caveats?: string[]; place?: { below: number; middle: number; n: number } | null
 }
 
 /** The published model carries everything that does not change with the reader's assumptions as well. */
@@ -67,7 +67,7 @@ export type Story = {
 export type Landing = { story: Story; companies: { id: string; name: string; price: number; value: number; method: string; cover: string | null }[]; reader: { matched: number; total: number } }
 
 /** One company in the list of all of them. `need` is the yearly growth, for ten years, that would make the price fair. */
-export type Row1 = { id: string; cc?: 'IN' | 'US'; date?: string | null; sym: string; name: string; ind: string | null; kind: string | null; price: number | null; value: number | null; mcap: number | null; need: number | null }
+export type Row1 = { id: string; cc?: 'IN' | 'US'; date?: string | null; floor?: number | null; sym: string; name: string; ind: string | null; kind: string | null; price: number | null; value: number | null; mcap: number | null; need: number | null }
 export type Universe = { rows: Row1[]; date: string | null; full: string[]; middle: number | null; middle_us?: number | null; models: number }
 
 export type Extraction = {

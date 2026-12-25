@@ -421,6 +421,8 @@ footer { border-top: 1px solid var(--line); padding: 32px 0 56px; color: var(--i
 .all th[scope=row] a { font-weight: 600; text-decoration-color: transparent; }
 .all tr:hover th a { text-decoration-color: currentColor; }
 .all .none { color: var(--ink-3); }
+.all .floor { color: var(--ink-2); }
+.all .floor small { color: var(--ink-3); font-size: 0.8em; margin-left: 0.25em; }
 .all td, .all th { vertical-align: baseline; }
 .all td.t { min-width: 150px; }
 .no-value { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px 56px; align-items: end; padding: 8px 0 24px; }
