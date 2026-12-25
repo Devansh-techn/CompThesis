@@ -147,6 +147,8 @@ def year(b: Book, end: str):
         return None
     op, _ = b.one(OPINC, end)
     costs, _ = b.one(COSTS, end)
+    if costs is not None and costs < b.v(COGS, end):     # some type only one block of costs on this line; a total cannot be smaller than cost of sales
+        costs = None
     whole, _ = b.one(WHOLE, end)
     net, _ = b.one(NET, end)
     nci = v(NCI)

@@ -89,3 +89,16 @@ def test_a_new_parent_keeps_the_history_of_the_company_it_replaced():
     new = {"cik": 2, "facts": {"us-gaap": {"Revenues": {"units": {"USD": [{"end": "2026-09-30", "val": 2}]}}}}}
     got = merged(old, new)["facts"]["us-gaap"]["Revenues"]["units"]["USD"]
     assert [r["val"] for r in got] == [1, 2]
+
+
+def test_a_partial_cost_line_is_not_taken_for_total_costs():
+    """ConocoPhillips types only its production costs as OperatingCostsAndExpenses; a total smaller than cost of sales is not a total."""
+    from tools.us import build
+    facts = {t: {"units": {"USD": [{"start": "2025-01-01", "end": "2025-12-31", "val": v * 1e6, "form": "10-K", "fp": "FY",
+                                    "accn": "0000000000-26-000001", "filed": "2026-02-20"}]}}
+             for t, v in {"Revenues": 58944, "OperatingCostsAndExpenses": 10331, "CostOfGoodsAndServicesSold": 22325,
+                          "ProfitLoss": 7988, "IncomeTaxExpenseBenefit": 4668, "InterestExpense": 1176,
+                          "DepreciationDepletionAndAmortization": 11500}.items()}
+    facts["Assets"] = {"units": {"USD": [{"end": "2025-12-31", "val": 121939e6, "form": "10-K", "fp": "FY", "accn": "0000000000-26-000001", "filed": "2026-02-20"}]}}
+    P, _ = build.year(build.Book(facts), "2025-12-31")
+    assert abs(P["OtherIncome"]) < 1
