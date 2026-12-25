@@ -68,6 +68,8 @@ LTI = ["MarketableSecuritiesNoncurrent", "LongTermInvestments", "AvailableForSal
 REC = ["AccountsReceivableNetCurrent", "ReceivablesNetCurrent", "AccountsNotesAndLoansReceivableNetCurrent"]
 INV = ["InventoryNet", "InventoryFinishedGoodsNetOfReserves"]
 PPE = ["PropertyPlantAndEquipmentNet", "PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization"]
+PPE_ALSO = ["PublicUtilitiesPropertyPlantAndEquipmentNet",                              # a utility's network, often beside a small "other" plant line
+            "PropertyPlantAndEquipmentExcludingLessorAssetUnderOperatingLeaseAfterAccumulatedDepreciation"]    # General Motors: plant apart from cars it leases out
 INTANG = ["IntangibleAssetsNetExcludingGoodwill", "FiniteLivedIntangibleAssetsNet"]
 GOOD = ["Goodwill"]
 EQM = ["EquityMethodInvestments", "LongTermInvestmentsAndReceivablesNet"]
@@ -213,7 +215,7 @@ def year(b: Book, end: str):
         lt = max(0.0, w(LTD_ALL) - w(LTD_CUR))
     B = {"Assets": assets, "EquityAndLiabilities": total, "Equity": eq, "EquityAttributableToOwnersOfParent": own, "NonControllingInterest": mi,
          "Liabilities": liab if liab is not None else total - eq, "CashAndCashEquivalents": w(CASH), "CurrentInvestments": w(STI),
-         "NoncurrentInvestments": w(LTI), "TradeReceivablesCurrent": w(REC), "Inventories": w(INV), "PropertyPlantAndEquipment": w(PPE),
+         "NoncurrentInvestments": w(LTI), "TradeReceivablesCurrent": w(REC), "Inventories": w(INV), "PropertyPlantAndEquipment": max([w(PPE)] + [w([t]) for t in PPE_ALSO]),
          "OtherIntangibleAssets": 0.0 if amort else w(INTANG), "Goodwill": w(GOOD) + (w(INTANG) if amort else 0.0), "InvestmentsAccountedForUsingEquityMethod": w(EQM), "CurrentAssets": w(CA),
          "CurrentLiabilities": w(CL), "TradePayablesCurrent": w(PAY), "BorrowingsCurrent": cur, "BorrowingsNoncurrent": lt + w(LEASE_FIN),
          "OtherNoncurrentFinancialLiabilities": w(LEASE), "EquityShareCapital": w(CAPSTOCK), "OtherEquity": own - w(CAPSTOCK)}

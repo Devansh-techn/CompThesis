@@ -191,3 +191,10 @@ def test_cash_filed_only_with_restricted_cash_is_read():
     for cid in ("us-pg", "us-ge", "us-gild", "us-mmm"):
         assert all(y["B"]["CashAndCashEquivalents"] > 0 for y in universe.record(cid)["years"]), cid
     assert universe.record("us-pg")["years"][-1]["B"]["CashAndCashEquivalents"] == 9942
+
+
+def test_a_utilitys_network_and_plant_beside_leased_cars_count_as_plant():
+    """Southern, AEP, Entergy and other utilities file their network as PublicUtilitiesPropertyPlantAndEquipmentNet, some with a
+    small "other" plant line beside it (AEP: $0.7bn against $82bn). General Motors files plant apart from cars it leases out."""
+    for cid, least in (("us-so", 100000), ("us-aep", 80000), ("us-gm", 50000)):
+        assert universe.record(cid)["years"][-1]["B"]["PropertyPlantAndEquipment"] > least, cid
