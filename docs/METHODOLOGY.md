@@ -263,7 +263,8 @@ The 700 largest Nasdaq and NYSE companies in the SEC's list of tickers are cover
 - **Rates.** Riskless rate: the ten-year Treasury, 4.98% on 18 December 2026. Equity risk premium: Damodaran's implied premium for the S&P 500, 4.62% on 1 December 2026. Tax: 25% (21% federal plus a typical state tax). Long-run growth 5%; growth for ever at most 4%, below the riskless rate.
 - **Banks, insurers, REITs, brokers and asset managers** (by SEC industry code) go on the lender form and are valued on net worth and the return on it, like Indian lenders. Preferred shares are taken out of both profit and net worth, so the value is for common shareholders.
 - **Share counts.** A cover count older than a year is not used: companies with several share classes report each apart, which the SEC's files leave out. Then the balance sheet count, the latest quarter's average after options, or profit over profit a share.
-- **Not modelled.** Foreign companies that report on form 20-F or 40-F, and the few whose share count cannot be read (Visa, Berkshire Hathaway). Their pages say why.
+- **Foreign companies** (forms 20-F and 40-F, `tools/us/foreign.py`). IFRS or US GAAP figures in their own currency are put on the same lines, then turned into dollars at the latest rate, every year alike. What trades in New York is often a receipt (ADS) for several shares: the filing's cover says how many, and the share count is divided by it so value and price are for one receipt. A company is left without a value when the cover does not say, or when its share count and price give a P/E or P/B out of reason. Its latest year must also have ended within about fifteen months.
+- **Not modelled.** Those foreign companies, the few whose share count cannot be read (Visa, Berkshire Hathaway), and those whose figures the rules cannot value. Their pages say why.
 
 Rebuild: `python -m tools.us.fetch WORK 700`, then `python -m tools.us.build WORK`, then `python -m tools.us.values`.
 

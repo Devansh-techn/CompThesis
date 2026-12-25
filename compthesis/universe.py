@@ -161,11 +161,19 @@ def _filings(rec: Dict) -> str:
     return "one yearly filing" if n == 1 else f"{n} yearly filings"
 
 
+def _foreign_basis(f: Dict) -> str:
+    r = f["ratio"]
+    what = "one share" if r == 1 else f"one receipt (ADS) traded in New York, which stands for {r:g} of the company's shares"
+    rate = "" if f["currency"] == "USD" else f", turned into US$ million at {f['fx']:.6g} dollars to the {f['currency']}, the rate on {_day(f['fx_date'])}, for every year alike"
+    return (f"Consolidated figures from its annual reports on form {f['form']} ({f['basis']}), reported in {f['currency']}{rate}. "
+            f"Value and price are for {what}")
+
+
 def _filed(rec: Dict) -> List[Dict]:
     """The three statements as the company typed them into the exchange's form."""
     out, ys = [], [y for y in rec["years"]]
     us = rec.get("cc") == "US"
-    src = [{"year": int(y["end"][:4]), "text": f"{y['doc']}, for the year to {_day(y['end'])}, audited" if y.get("doc") else f"Annual report on form 10-K for the year to {_day(y['end'])}, audited" if us else f"{'Consolidated' if rec['basis'] == 'C' else 'Standalone'} results for the year to {_day(y['end'])}{', audited' if y['aud'] == 'A' else ''}",
+    src = [{"year": int(y["end"][:4]), "text": f"{y['doc']}, for the year to {_day(y['end'])}, audited" if y.get("doc") else f"Annual report on form {(rec.get('foreign') or {}).get('form', '10-K')} for the year to {_day(y['end'])}, audited" if us else f"{'Consolidated' if rec['basis'] == 'C' else 'Standalone'} results for the year to {_day(y['end'])}{', audited' if y['aud'] == 'A' else ''}",
             "url": y["url"] if y["url"].startswith("http") else SOURCE + y["url"]} for y in ys]
     if rec.get("hand"):
         src.insert(0, {"year": int(ys[-1]["end"][:4]), "text": rec["hand"], "url": ys[-1]["url"], "fix": True})
@@ -322,7 +330,8 @@ def _head(a: Auto, engine: str, method: str) -> Dict:
 def _static(a: Auto, headline: str) -> Dict:
     rec = a.rec
     m = rec.get("m")
-    return {"reported": _filed(rec) if rec["years"] else [], "reported_basis": (f"{'Consolidated' if rec['basis'] == 'C' else 'Standalone'} figures from its own annual reports, as its results are filed with BSE, in ₹ crore" if rec.get("hand") else
+    return {"reported": _filed(rec) if rec["years"] else [], "reported_basis": (_foreign_basis(rec["foreign"]) if rec.get("foreign") else
+                                  f"{'Consolidated' if rec['basis'] == 'C' else 'Standalone'} figures from its own annual reports, as its results are filed with BSE, in ₹ crore" if rec.get("hand") else
                                   "Consolidated figures from its 10-K reports to the SEC (US GAAP), in US$ million. When a later report restates a year, the later figure is used" if rec.get("cc") == "US" else f"{'Consolidated' if rec['basis'] == 'C' else 'Standalone'} results filed with the NSE, in ₹ crore") + (". Older filings have no balance sheet in this form" if rec["years"] and not rec["years"][0]["B"] else ""), "segment_source": None,
             "flags": None, "glance": _glance(a), "market": _prices(rec), "files": {}, "price_date": m["date"] if m else None,
             "content": {"headline": headline, "subtitle": None, "sector": rec.get("industry") or KIND.get(rec.get("kind") or "", "Company"), "short_name": rec["name"], "thesis": _story(a), "risks_upside": [], "risks_downside": [], "monitorables": []}}

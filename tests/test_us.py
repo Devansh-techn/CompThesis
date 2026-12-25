@@ -57,3 +57,18 @@ def test_index_has_both_markets():
     us = [r for r in rows if r.get("cc") == "US"]
     assert len(us) >= 500 and len(rows) - len(us) >= 2000
     assert universe.middle("US") and universe.middle()
+
+
+def test_foreign_filers_in_dollars_per_ads():
+    rec = universe.record("us-shel")
+    f = rec["foreign"]
+    assert f["ratio"] == 2 and f["form"] in ("20-F", "40-F")              # each Shell ADS is two ordinary shares
+    w = universe.workspace("us-shel")
+    assert w["result"]["value"] > 0 and "ADS" in w["reported_basis"]
+    sap = universe.record("us-sap")["foreign"]
+    assert sap["currency"] == "EUR" and 0.5 < sap["fx"] < 2
+
+
+def test_foreign_without_a_readable_receipt_ratio_says_so():
+    whys = [r.get("why") or "" for r in universe.us_records() if not r.get("m")]
+    assert any("depositary receipt" in w for w in whys)

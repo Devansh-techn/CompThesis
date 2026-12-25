@@ -364,6 +364,7 @@ def industry(sic: str) -> str:
 
 
 def main() -> None:
+    from . import foreign
     work = sys.argv[1]
     pick = json.load(open(os.path.join(work, "pick.json")))
     z = zipfile.ZipFile(os.path.join(work, "companyfacts.zip"))
@@ -371,7 +372,7 @@ def main() -> None:
     g0 = json.load(open(os.path.join(work, "px", "_GSPC.json")))["chart"]["result"][0]
     idx = {dt.datetime.utcfromtimestamp(t).date().isoformat(): c for t, c in zip(g0["timestamp"], g0["indicators"]["quote"][0]["close"]) if c is not None}
     weeks = sorted(idx)
-    shards, stats = collections.defaultdict(dict), collections.Counter()
+    shards, stats, fx_cache = collections.defaultdict(dict), collections.Counter(), {}
     for c in pick:
         sub = json.load(open(os.path.join(work, "sub", f"{c['cik']}.json")))
         fn = f"CIK{c['cik']:010d}.json"
@@ -381,10 +382,9 @@ def main() -> None:
         rec["finance"] = FINANCE.get(sic)
         doc = json.loads(z.read(fn)) if fn in names else {}
         g, dei = facts_of(doc)
-        if not g:
-            rec["why"] = "It files its accounts with the SEC under IFRS or as a foreign issuer, not in the US GAAP 10-K form these models read."
-            stats["no us-gaap"] += 1
-        else:
+        files_10k = bool(g) and files_10k_any(g)
+        divisor = 1.0
+        if files_10k:
             b = Book(g)
             ends = sorted(set(annual(g, "NetIncomeLoss")) | set(annual(g, "ProfitLoss")))
             ends = [e for e in ends if e >= "2020-06-30"][-5:]
@@ -394,23 +394,27 @@ def main() -> None:
                     continue
                 P, B = got
                 accn = (annual(g, "NetIncomeLoss").get(e) or annual(g, "ProfitLoss").get(e))[1]
-                rec["years"].append({"end": e, "P": P, "B": B, "days": (dt.date.fromisoformat(e) - dt.date.fromisoformat(e)).days or 365, "aud": "A",
+                rec["years"].append({"end": e, "P": P, "B": B, "days": 365, "aud": "A",
                                      "url": f"https://www.sec.gov/Archives/edgar/data/{c['cik']}/{accn.replace('-', '')}/"})
-            if not rec["years"] and not rec["finance"]:
-                forms = {f.get("form") for t in list(g.values())[:40] for u in t.get("units", {}).values() for f in u}
-                rec["why"] = ("It reports to the SEC as a foreign company, on form 20-F or 40-F, not the 10-K these models read." if forms & {"20-F", "40-F", "20-F/A", "6-K"}
-                              else "The SEC holds no full-year 10-K figures for it in the standard form.")
-            rec["kind"] = None if not rec["years"] else "nbfc" if rec["finance"] else "ordinary"
-            sh, sh_date, sh_src = shares(dei, g)
-            if files_10k_any(g) and not sh:
+            if not rec["years"]:
+                rec["why"] = "The SEC holds no full-year 10-K figures for it in the standard form."
+        elif doc:
+            divisor = foreign.build(rec, doc, work, fx_cache)
+        else:
+            rec["why"] = "The SEC holds no yearly figures for it."
+        rec["kind"] = None if not rec["years"] else "nbfc" if rec["finance"] else "ordinary"
+        if rec["years"]:
+            sh, sh_date, sh_src = shares(dei, g if files_10k else doc.get("facts", {}).get("ifrs-full") or g)
+            if not sh and rec.get("foreign"):
+                sh, sh_date, sh_src = foreign.shares_from_eps(rec, doc)
+            if not sh:
                 rec["why"] = "Its share count is not in the SEC's files in a form that can be read: it reports each class of shares apart."
-            if c["ticker"] == "BRK-B" and sh:              # counted in class A shares; one class A is 1,500 class B
+            elif c["ticker"] == "BRK-B":                  # counted in class A shares; one class A is 1,500 class B
                 sh, sh_src = sh * 1500, sh_src + ", in class A shares, times 1,500, the class B shares each converts into"
+            elif divisor and divisor != 1:                # what trades is a receipt for `divisor` shares
+                sh, sh_src = sh / divisor, sh_src + f", divided by {divisor:g}, the company shares behind each one traded in New York"
             pxp = os.path.join(work, "px", c["ticker"] + ".json")
-            files_10k = bool(annual(g, "NetIncomeLoss") or annual(g, "ProfitLoss"))
-            if not files_10k and not rec.get("why"):
-                rec["why"] = "It reports to the SEC as a foreign company, on form 20-F or 40-F, not the 10-K these models read."
-            if sh and files_10k and os.path.exists(pxp):     # a foreign company's share count is of its home shares, not of what trades here
+            if sh and os.path.exists(pxp):
                 try:
                     mk = market(json.load(open(pxp)), weeks, None)
                 except (KeyError, TypeError, IndexError):
@@ -420,6 +424,15 @@ def main() -> None:
                     bt, nweeks = beta(wk, idx)
                     mk.update(beta=bt, weeks=nweeks, shares=round(sh, 4), shares_date=sh_date, shares_src=sh_src, face=None, wk=[wk.get(d) for d in weeks])
                     rec["m"] = mk
+                    if rec.get("foreign"):                 # a check that the share count and the price are for the same thing
+                        last = rec["years"][-1]
+                        pat = last["P"].get("ProfitOrLossAttributableToOwnersOfParent") or 0
+                        own = last["B"].get("EquityAttributableToOwnersOfParent") or 0
+                        cap = mk["price"] * mk["shares"]
+                        if (pat > 0 and not 2 < cap / pat < 250) or (own > 0 and not 0.05 < cap / own < 150):
+                            rec.pop("m")
+                            rec["why"] = ("Its share count and the price of what trades in New York do not line up, so the number of shares behind each "
+                                          "receipt cannot be read with confidence. It is left without a value rather than shown with a wrong one.")
         stats[rec["kind"] or rec["finance"] or "none"] += 1
         shards[sum(map(ord, rec["id"])) % SHARDS][rec["id"]] = rec
     os.makedirs(OUT, exist_ok=True)
