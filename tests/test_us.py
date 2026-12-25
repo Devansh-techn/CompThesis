@@ -102,3 +102,15 @@ def test_a_partial_cost_line_is_not_taken_for_total_costs():
     facts["Assets"] = {"units": {"USD": [{"end": "2025-12-31", "val": 121939e6, "form": "10-K", "fp": "FY", "accn": "0000000000-26-000001", "filed": "2026-02-20"}]}}
     P, _ = build.year(build.Book(facts), "2025-12-31")
     assert abs(P["OtherIncome"]) < 1
+
+
+def test_a_52_week_year_ending_in_january_is_the_year_before():
+    """Lattice's FY2025 ended on 3 January 2026. Read as 2026 it left a gap after FY2024, and the model kept only one year."""
+    from compthesis.auto import year_of
+    from tools.us.build import same_year
+    assert year_of("2026-01-03") == 2025 and year_of("2025-12-28") == 2025 and year_of("2026-01-31") == 2026 and year_of("2026-03-31") == 2026
+    assert same_year("2022-12-31", "2023-01-01") and not same_year("2022-12-31", "2023-12-30")
+    w = universe.workspace("us-lscc")
+    assert universe.model(universe.record("us-lscc")).h.years == [2021, 2022, 2023, 2024, 2025]
+    assert w["result"]["value"] > 0
+    assert universe.model(universe.record("us-ati")).h.years[0] == 2022     # 31 December 2022 and 1 January 2023 are one year, counted once

@@ -118,6 +118,11 @@ def instant(g, tag, unit="USD"):
     return out
 
 
+def same_year(a: str, b: str) -> bool:
+    """Two year ends a few days apart are one year, dated once by the calendar and once by its 52- or 53-week end (31 December 2022 and 1 January 2023)."""
+    return 0 < (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days <= 14
+
+
 class Book:
     def __init__(self, g):
         self.g, self.cache = g, {}
@@ -416,7 +421,8 @@ def main() -> None:
         if files_10k:
             b = Book(g)
             ends = sorted(set(annual(g, "NetIncomeLoss")) | set(annual(g, "ProfitLoss")))
-            ends = [e for e in ends if e >= "2020-06-30"][-5:]
+            ends = [e for e in ends if e >= "2020-06-30"]
+            ends = [e for e, nxt in zip(ends, ends[1:] + ["9999-12-31"]) if not same_year(e, nxt)][-5:]
             for e in ends:
                 got = (fin_year if rec["finance"] else year)(b, e)
                 if got is None:

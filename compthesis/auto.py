@@ -78,6 +78,12 @@ def _list(xs: List[str]) -> str:
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
 
+def year_of(end: str) -> int:
+    """The year a filing's year belongs to. A 52- or 53-week year can end in the first days of January; that year is the one before."""
+    y = int(end[:4])
+    return y - 1 if end[5:7] == "01" and int(end[8:10]) <= 7 else y
+
+
 def _fy(y: int) -> str:
     return f"FY{y % 100:02d}"
 
@@ -113,7 +119,7 @@ class History:
 
 def _basis(rec: Dict, h: "History") -> None:
     """Which years can be held against each other. A company that sells or splits off a business leaves it out of the new year's sales but not out of last year's filing."""
-    ys = {int(y["end"][:4]): y for y in rec["years"]}
+    ys = {year_of(y["end"]): y for y in rec["years"]}
     sales = {**{y: s for y, s, _ in h.early}, **{y: (i["revenue"] if h.kind == "ordinary" else i["income"]) for y, i in zip(h.years, h.items)}}
     for y in sorted(sales):
         if y - 1 not in sales:
@@ -134,7 +140,7 @@ def _basis(rec: Dict, h: "History") -> None:
 
 def history(rec: Dict) -> History:
     kind, run, early, out, why = rec["kind"], [], [], [], ""
-    rows = [(int(y["end"][:4]), y) for y in rec["years"]]
+    rows = [(year_of(y["end"]), y) for y in rec["years"]]
     for y, r in rows:
         if r["days"] and not 350 <= r["days"] <= 380:
             out.append(f"{_fy(y)} is left out: that filing covers {r['days']} days, not a year")

@@ -16,7 +16,7 @@ import statistics
 from typing import Dict, List, Optional
 
 from . import equity as eqm, glance as gl, money
-from .auto import N, Auto, _fy as fy, _list, _pc, crore, model
+from .auto import N, Auto, _fy as fy, _list, _pc, crore, model, year_of
 from .filings import FORMS
 from .valuation import wacc
 from .workspace import (BANK_INPUTS, Case, CaseError, STEP, _bound, _check, _five, _grp, _inr, _lever, _lines, _r, _row, fcff_workspace)
@@ -183,20 +183,20 @@ def _filed(rec: Dict) -> List[Dict]:
     """The three statements as the company typed them into the exchange's form."""
     out, ys = [], [y for y in rec["years"]]
     us = rec.get("cc") == "US"
-    src = [{"year": int(y["end"][:4]), "text": f"{y['doc']}, for the year to {_day(y['end'])}, audited" if y.get("doc") else f"Annual report on form {(rec.get('foreign') or {}).get('form', '10-K')} for the year to {_day(y['end'])}, audited" if us else f"{'Consolidated' if rec['basis'] == 'C' else 'Standalone'} results for the year to {_day(y['end'])}{', audited' if y['aud'] == 'A' else ''}",
+    src = [{"year": year_of(y["end"]), "text": f"{y['doc']}, for the year to {_day(y['end'])}, audited" if y.get("doc") else f"Annual report on form {(rec.get('foreign') or {}).get('form', '10-K')} for the year to {_day(y['end'])}, audited" if us else f"{'Consolidated' if rec['basis'] == 'C' else 'Standalone'} results for the year to {_day(y['end'])}{', audited' if y['aud'] == 'A' else ''}",
             "url": y["url"] if y["url"].startswith("http") else SOURCE + y["url"]} for y in ys]
     if rec.get("hand"):
-        src.insert(0, {"year": int(ys[-1]["end"][:4]), "text": rec["hand"], "url": ys[-1]["url"], "fix": True})
-    src += [{"year": int(y["end"][:4]), "text": f"Correction to {fy(int(y['end'][:4]))}. {y['amended']['why']}", "url": y["amended"]["url"], "fix": True} for y in ys if y.get("amended")]
+        src.insert(0, {"year": year_of(ys[-1]["end"]), "text": rec["hand"], "url": ys[-1]["url"], "fix": True})
+    src += [{"year": year_of(y["end"]), "text": f"Correction to {fy(year_of(y['end']))}. {y['amended']['why']}", "url": y["amended"]["url"], "fix": True} for y in ys if y.get("amended")]
     for sec, tags in FORMS[rec["kind"]].items():
         part = "B" if sec == "Balance sheet" else "P"
         rows = [_row(US_LABELS.get(tag, name) if us else name, [y[part].get(tag) for y in ys], "n0", "total" if total else None) for tag, name, total in tags if any(y[part].get(tag) for y in ys)]
         if rows:
-            out.append({"title": sec, "cols": [fy(int(y["end"][:4])) for y in ys], "fc": None, "rows": rows, "sources": src})
+            out.append({"title": sec, "cols": [fy(year_of(y["end"])) for y in ys], "fc": None, "rows": rows, "sources": src})
     seg = ys[-1].get("seg") or []
     if len(seg) > 1:
         tot = sum(v for _, v in seg)
-        out.append({"title": "Note: sales by business", "cols": [fy(int(ys[-1]["end"][:4])), "Share"], "fs": ["n0", "p0"], "fc": None,
+        out.append({"title": "Note: sales by business", "cols": [fy(year_of(ys[-1]["end"])), "Share"], "fs": ["n0", "p0"], "fc": None,
                     "rows": [{"label": n, "vals": [_r(v), _r(v / tot)]} for n, v in sorted(seg, key=lambda x: -x[1])]})
     return out
 
@@ -312,7 +312,7 @@ def _glance(a: Auto) -> Optional[Dict]:
     h = a.h
     if not h.items:
         return None
-    filed = {int(y["end"][:4]): y for y in a.rec["years"]}
+    filed = {year_of(y["end"]): y for y in a.rec["years"]}
     if h.kind == "ordinary":
         rows = gl.ordinary_rows(h.years, h.items, [filed[y]["B"] for y in h.years])
         early = [(y, s, gl.early_profit(filed[y]["P"], p)) for y, s, p in h.early]
@@ -673,7 +673,7 @@ def _workbook_inr(cid: str, path: str) -> str:
              "implied_g": implied_terminal_growth(fin, p.valuation), "cagr_years": 10, "price_at_export": p.valuation.price}
     src = a.rec["years"]
     lines = ["This model was built by rule from the company's own filings. Nobody has reviewed it, so it carries no rating. For education only, not investment advice."] + [
-        f"FY{y['end'][2:4]}: {y['url'] if y['url'].startswith('http') else SOURCE + y['url']}" for y in src] + [f"Note: {c}" for c in a.caveats]
+        f"{fy(year_of(y['end']))}: {y['url'] if y['url'].startswith('http') else SOURCE + y['url']}" for y in src] + [f"Note: {c}" for c in a.caveats]
     return export_workbook(path, p.company, p.ticker, p.unit, fin, p.valuation, DEFAULT_SCENARIOS, outs, weighted, notes=p.notes, engine_checks=extra, by_rule=lines)
 
 
@@ -738,7 +738,7 @@ def _floor(rec: Dict) -> Optional[Dict]:
     if not own or own <= 0:
         return None
     v = own / m["shares"]
-    fy = f"FY{last['end'][2:4]}" if ys else f"{_day(last['end'])}, from its latest results filed with the NSE"
+    fy = f"FY{year_of(last['end']) % 100:02d}" if ys else f"{_day(last['end'])}, from its latest results filed with the NSE"
     return {"value": round(v, 2), "equity": round(own, 1), "fy": fy,
             "note": f"Net worth a share at the end of {fy}: what the balance sheet holds for each share, with assets and debts at the amounts in the accounts. "
                     "It is not a value of the business, which the earnings rules could not give."}
