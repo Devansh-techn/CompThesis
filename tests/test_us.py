@@ -198,3 +198,8 @@ def test_a_utilitys_network_and_plant_beside_leased_cars_count_as_plant():
     small "other" plant line beside it (AEP: $0.7bn against $82bn). General Motors files plant apart from cars it leases out."""
     for cid, least in (("us-so", 100000), ("us-aep", 80000), ("us-gm", 50000)):
         assert universe.record(cid)["years"][-1]["B"]["PropertyPlantAndEquipment"] > least, cid
+
+
+def test_depreciation_filed_only_within_cost_of_sales_is_read():
+    """PSEG files its depreciation only as CostOfGoodsAndServicesSoldDepreciationAndAmortization; read as nil, plant never wore out."""
+    assert all(y["P"]["DepreciationDepletionAndAmortisationExpense"] > 1000 for y in universe.record("us-peg")["years"][-2:])

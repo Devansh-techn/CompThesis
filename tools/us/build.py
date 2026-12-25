@@ -29,6 +29,7 @@ COSTS = ["CostsAndExpenses", "OperatingCostsAndExpenses"]
 DEP = ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization", "DepreciationAmortizationAndAccretionNet", "DepreciationAmortizationAndOther",
        "DepreciationDepletionAndAmortizationPropertyPlantAndEquipment"]
 DEP_PARTS = (["Depreciation", "DepreciationNonproduction"], ["AmortizationOfIntangibleAssets"])
+DEP_LAST = ["CostOfGoodsAndServicesSoldDepreciationAndAmortization", "DepletionOfOilAndGasProperties"]     # PSEG and MPLX file it only within cost of sales; Viper as depletion
 AMORT = ["AmortizationOfIntangibleAssets", "AmortizationOfAcquiredIntangibleAssets"]
 INT = ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestAndDebtExpense", "InterestExpenseOperating",
        "InterestPaidNet", "InterestPaid"]                # some stopped showing the charge; the cash paid stands in
@@ -169,6 +170,8 @@ def year(b: Book, end: str):
     dep, _t = b.one(DEP, end)
     if dep is None:                                      # some file the two halves apart
         dep = v(DEP_PARTS[0]) + v(DEP_PARTS[1])
+    if not dep:
+        dep = v(DEP_LAST)
     if op is None:
         op = rev - costs if costs is not None else pat + tax - assoc - disc + fin
     # Intangibles bought with other companies wear off in the accounts but are never bought again. Their amortisation is
