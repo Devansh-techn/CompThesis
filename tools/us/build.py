@@ -385,6 +385,20 @@ def industry(sic: str) -> str:
     return plain(s)
 
 
+US_STATES = set("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY".split())
+NO_10K = ("It has not filed a full-year report (10-K) with the SEC yet: it listed, or took its present form, too recently. "
+          "Its model builds itself from its first 10-K.")
+
+
+def domestic(sub: dict, doc: dict) -> bool:
+    """A company formed in a US state that has never filed a foreign company's annual report (20-F, 40-F) or its interim one (6-K):
+    with no 10-K figures yet, it is new (a recent listing or spin-off, or a new parent company), not foreign."""
+    if (sub.get("stateOfIncorporation") or "").upper() not in US_STATES:
+        return False
+    return not any(f.get("form", "").split("/")[0] in ("20-F", "40-F", "6-K")
+                   for tags in (doc.get("facts") or {}).values() for body in tags.values() for rows in body.get("units", {}).values() for f in rows)
+
+
 def main() -> None:
     from . import foreign
     work = sys.argv[1]
@@ -430,6 +444,8 @@ def main() -> None:
                 rec["why"] = "The SEC holds no full-year 10-K figures for it in the standard form."
         elif doc:
             divisor = foreign.build(rec, doc, work, fx_cache)
+            if not rec["years"] and domestic(sub, doc):
+                rec["why"] = NO_10K
         else:
             rec["why"] = "The SEC holds no yearly figures for it."
         rec["kind"] = None if not rec["years"] else "nbfc" if rec["finance"] else "ordinary"

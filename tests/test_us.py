@@ -102,3 +102,45 @@ def test_a_partial_cost_line_is_not_taken_for_total_costs():
     facts["Assets"] = {"units": {"USD": [{"end": "2025-12-31", "val": 121939e6, "form": "10-K", "fp": "FY", "accn": "0000000000-26-000001", "filed": "2026-02-20"}]}}
     P, _ = build.year(build.Book(facts), "2025-12-31")
     assert abs(P["OtherIncome"]) < 1
+
+
+def _fact(v, form, accn="0000000000-26-000001", start="2025-01-01", end="2025-12-31", unit_scale=1e6):
+    f = {"end": end, "val": v * unit_scale, "form": form, "fp": "FY", "accn": accn, "filed": "2026-02-20"}
+    return {**f, "start": start} if start else f
+
+
+def test_a_canadian_10k_in_its_own_currency_is_read_like_a_20f():
+    """Enbridge, Canadian Pacific and Imperial Oil file 10-Ks in Canadian dollars: no US-dollar 10-K figures, but not unreadable."""
+    from tools.us import foreign
+    g = {t: {"units": {"CAD": [_fact(v, "10-K")]}} for t, v in {"Revenues": 1000, "NetIncomeLoss": 100, "ProfitLoss": 100}.items()}
+    g.update({t: {"units": {"CAD": [_fact(v, "10-K", start=None)]}} for t, v in {"Assets": 5000, "StockholdersEquity": 2000}.items()})
+    assert foreign.currency(g, foreign.B.NET + foreign.B.WHOLE + foreign.B.REV) == "CAD"
+    assert "2025-12-31" in foreign._annual(g, "NetIncomeLoss", "CAD")
+    assert foreign.form_of(g, foreign.B.NET, "CAD", "0000000000-26-000001") == "10-K"
+    P, B = foreign.B.year(foreign.Book(g, "CAD"), "2025-12-31")
+    assert P["RevenueFromOperations"] == 1000 and B["Equity"] == 2000
+
+
+def test_ifrs_equity_from_the_owners_line_when_the_total_is_not_tagged():
+    """Spotify tags only equity attributable to owners; with no outside holders that is the whole."""
+    from tools.us import foreign
+    dur = {"Revenue": 17000, "ProfitLoss": 2200}
+    inst = {"Assets": 15000, "EquityAttributableToOwnersOfParent": 8300}
+    g = {t: {"units": {"EUR": [_fact(v, "20-F")]}} for t, v in dur.items()}
+    g.update({t: {"units": {"EUR": [_fact(v, "20-F", start=None)]}} for t, v in inst.items()})
+    P, B = foreign.ifrs_year(foreign.Book(g, "EUR"), "2025-12-31")
+    assert B["Equity"] == 8300 and B["EquityAttributableToOwnersOfParent"] == 8300
+
+
+def test_a_new_us_listing_is_not_called_foreign():
+    from tools.us.build import domestic
+    ten_q = {"facts": {"us-gaap": {"NetIncomeLoss": {"units": {"USD": [_fact(1, "10-Q")]}}}}}
+    assert domestic({"stateOfIncorporation": "DE"}, ten_q)
+    assert domestic({"stateOfIncorporation": "DE"}, {"facts": {}})
+    assert not domestic({"stateOfIncorporation": "A6"}, ten_q)                       # Canada
+    six_k = {"facts": {"ifrs-full": {"ProfitLoss": {"units": {"USD": [_fact(1, "6-K")]}}}}}
+    assert not domestic({"stateOfIncorporation": "DE"}, six_k)
+    for sym in ("us-cbrs", "us-hona"):
+        r = universe.record(sym)
+        if r:
+            assert "foreign" not in (r.get("why") or "") and "10-K" in r["why"]
