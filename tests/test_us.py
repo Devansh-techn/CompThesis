@@ -130,3 +130,20 @@ def test_a_sales_line_smaller_than_its_own_costs_is_not_the_total():
     P, _ = build.year(build.Book(facts), "2024-05-26")
     assert P["RevenueFromOperations"] == 2037.8
     assert min(y["P"]["RevenueFromOperations"] for y in universe.record("us-gis")["years"]) > 15000
+
+
+def _ifrs(vals, end="2024-12-31", start="2024-01-01"):
+    row = lambda v, dur: {"units": {"CAD": [{**({"start": start} if dur else {}), "end": end, "val": v * 1e6, "form": "40-F", "accn": "0000000000-25-000001", "filed": "2025-03-01"}]}}
+    return {t: row(v, dur) for t, (v, dur) in vals.items()}
+
+
+def test_ifrs_plant_filed_with_leased_assets_in_one_line_is_read():
+    """Rogers, Novo Nordisk, National Grid, SAP and others file plant only as PropertyPlantAndEquipmentIncludingRightofuseAssets."""
+    from tools.us import foreign
+    g = _ifrs({"Revenue": (20604, True), "ProfitLoss": (1734, True), "Assets": (71411, False), "Equity": (10403, False),
+               "PropertyPlantAndEquipmentIncludingRightofuseAssets": (25072, False), "RightofuseAssets": (2695, False),
+               "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets": (4100, True)})
+    P, Bd = foreign.ifrs_year(foreign.Book(g, "CAD"), "2024-12-31")
+    assert Bd["PropertyPlantAndEquipment"] == 25072                   # leased assets are inside it, not added twice
+    assert P["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"] == -4100
+    assert universe.record("us-nvo")["years"][-1]["B"]["PropertyPlantAndEquipment"] > 10000
