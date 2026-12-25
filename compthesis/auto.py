@@ -430,7 +430,7 @@ def _financial(a: Auto) -> None:
     rec, h, m, note = a.rec, a.h, a.rec["m"], a.notes
     its, n = h.items, len(h.years)
     bv = [i["equity"] for i in its]
-    roe = [its[k]["pat"] / ((bv[k] + bv[k - 1]) / 2) if bv[k] + bv[k - 1] > 0 else None for k in range(1, n)]
+    roe = [its[k]["pat"] / bv[k - 1] if bv[k - 1] > 0 else None for k in range(1, n)]   # on opening net worth, as the forecast applies it
     roe = [x for x in roe if x is not None][-3:] if n > 1 else [its[0]["pat"] / bv[0]] if bv[0] > 0 else []
     if bv[-1] <= 0 or not roe:
         a.reason = "Its net worth is negative, so there is nothing for a return on net worth to apply to."
@@ -448,7 +448,7 @@ def _financial(a: Auto) -> None:
     pay = [max(pay0, 1 - 0.20 / x) if x > 0.20 else pay0 for x in roe_path]
     roll, dps = _market(rec, h.ends[-1], note)
     span = _fy(h.years[-1]) if len(roe) == 1 else f"{_fy(h.years[-len(roe)])} to {_fy(h.years[-1])}"
-    note["roe"] = f"It earned {_pc(r_hist)} on {'average' if n > 1 else 'closing'} net worth {'over ' if len(roe) > 1 else 'in '}{span}." + ("" if r0 == r_hist else f" We start at {_pc(r0)}, the {'most' if r0 < r_hist else 'least'} the rules allow.") + f" We move a quarter of the way to the {_pc(ke)} shareholders ask for by {_fy(h.years[-1] + N)}, and half the way in the ten years after."
+    note["roe"] = f"It earned {_pc(r_hist)} on {'opening' if n > 1 else 'closing'} net worth {'over ' if len(roe) > 1 else 'in '}{span}." + ("" if r0 == r_hist else f" We start at {_pc(r0)}, the {'most' if r0 < r_hist else 'least'} the rules allow.") + f" We move a quarter of the way to the {_pc(ke)} shareholders ask for by {_fy(h.years[-1] + N)}, and half the way in the ten years after."
     note["payout"] = (f"Dividends of the last twelve months, ₹{ttm:g} a share, are {_pc(pay0, 0)} of the profit of {_fy(h.years[-1])}." if ttm else "It paid no dividend in the last twelve months.") + (" Raised where needed, so net worth never grows more than 20% a year." if pay != [pay0] * N else "")
     note["risk_free_rate"], note["equity_risk_premium"] = K.rf_note, K.erp_note
     note["long_run_roe"] = f"Halfway between the {_pc(r0)} it earns now and the {_pc(ke)} shareholders ask for. High returns draw rivals, and poor ones draw repairs."
