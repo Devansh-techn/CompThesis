@@ -114,3 +114,19 @@ def test_a_52_week_year_ending_in_january_is_the_year_before():
     assert universe.model(universe.record("us-lscc")).h.years == [2021, 2022, 2023, 2024, 2025]
     assert w["result"]["value"] > 0
     assert universe.model(universe.record("us-ati")).h.years[0] == 2022     # 31 December 2022 and 1 January 2023 are one year, counted once
+
+
+def test_a_sales_line_smaller_than_its_own_costs_is_not_the_total():
+    """General Mills types its joint venture's sales, about $2bn, as Revenues; its own $19.9bn are under the contract-revenue tag."""
+    from tools.us import build
+    fact = lambda v, end="2024-05-26": {"units": {"USD": [{"start": "2023-05-29", "end": end, "val": v * 1e6, "form": "10-K", "fp": "FY",
+                                                           "accn": "0000000000-24-000001", "filed": "2024-06-26"}]}}
+    facts = {"Revenues": fact(2037.8), "RevenueFromContractWithCustomerExcludingAssessedTax": fact(19857.2), "CostOfGoodsAndServicesSold": fact(12925.1),
+             "OperatingIncomeLoss": fact(3431.7), "ProfitLoss": fact(2518.6), "IncomeTaxExpenseBenefit": fact(594.5)}
+    facts["Assets"] = {"units": {"USD": [{"end": "2024-05-26", "val": 31470e6, "form": "10-K", "fp": "FY", "accn": "0000000000-24-000001", "filed": "2024-06-26"}]}}
+    P, _ = build.year(build.Book(facts), "2024-05-26")
+    assert P["RevenueFromOperations"] == 19857.2
+    facts.pop("RevenueFromContractWithCustomerExcludingAssessedTax")     # with nothing better on file, what was filed stays
+    P, _ = build.year(build.Book(facts), "2024-05-26")
+    assert P["RevenueFromOperations"] == 2037.8
+    assert min(y["P"]["RevenueFromOperations"] for y in universe.record("us-gis")["years"]) > 15000

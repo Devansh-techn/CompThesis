@@ -151,6 +151,9 @@ def year(b: Book, end: str):
     if rev is None:
         return None
     op, _ = b.one(OPINC, end)
+    floor = max(b.v(COGS, end), op or 0.0)
+    if rev < floor:                                      # a total smaller than its own cost of sales or operating profit is some part (General Mills: a joint venture's sales)
+        rev = next((x for x in (b.v([t], end, default=None) for t in REV) if x is not None and x >= floor), rev)
     costs, _ = b.one(COSTS, end)
     if costs is not None and costs < b.v(COGS, end):     # some type only one block of costs on this line; a total cannot be smaller than cost of sales
         costs = None
